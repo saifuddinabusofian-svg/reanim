@@ -7862,6 +7862,21 @@ do
 		elseif type(root.sectionNotes) == "table" then
 			fromSections({root})
 		end
+		-- ChartEvents: keep chart events (t + e/name) on the chart table
+		chart.events = {}
+		local evs = data.events
+		if type(evs) ~= "table" and root ~= data then evs = root.events end
+		if type(evs) == "table" then
+			for _, ev in ipairs(evs) do
+				if type(ev) == "table" then
+					local et = tonumber(ev.t or ev.time or ev[1])
+					local en = ev.e or ev.name or ev.event or ev[2]
+					if et ~= nil and type(en) == "string" then
+						chart.events[#chart.events + 1] = { time = et, name = en }
+					end
+				end
+			end
+		end
 		if count == 0 then return nil, "chart has no player notes" end
 		table.sort(out, function(a, b)
 			if a.time == b.time then
@@ -8156,10 +8171,10 @@ end
 
 -- FNF songs for the silly_billy moveset: local file name (Content/Sounds) -> file name in this repo's content/.
 local UhhhhhhChartMedia = {
-	["huggy music.mp3"] = "huggy_music.mp3",
+	["huggy music.mp3"] = "huggy music.mp3",
 	["mathismath.mp3"] = "mathismath.mp3",
-	["im-ballin-bro.mp3"] = "im-ballin-bro.mp3",
-	["im-boxing-match-man.mp3"] = "im-boxing-match-man.mp3",
+	["im-ballin-bro.mp3"] = "Im-ballin-bro.mp3",
+	["im-boxing-match-man.mp3"] = "Im-boxing-match-man.mp3",
 }
 local function AssetDownloadAgent(source, filename, path)
 	if isfile(path) then return true end

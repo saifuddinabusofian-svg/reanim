@@ -18,6 +18,7 @@ local ASSETS = {
 	left  = "boy left.anim",
 	up    = "boy up.anim",
 	down  = "boy down.anim",
+	dodge = "dodge.anim", -- Bot Play dodge anim (rename to your file)
 
 	-- the 4 reanimated variants, one per direction
 	reanimated = {
@@ -27,6 +28,9 @@ local ASSETS = {
 		down  = "reanimated down.anim",
 	},
 }
+
+-- dodge anim file: the first one found in Anims/ wins
+local DODGE_ANIMS = { ASSETS.dodge, "boy dodge.anim" }
 
 -- song drop-down: display name -> file name + FNF chart json (file names stay out of the GUI)
 local SONGS = {
@@ -79,6 +83,7 @@ local ContextActionService = game:GetService("ContextActionService")
 
 -- ── ANIMS ────────────────────────────────────────────────────────────────
 local animIdle, animRight, animLeft, animUp, animDown
+local animDodge = nil
 local animReanim = {}
 
 -- ── SOUNDS ───────────────────────────────────────────────────────────────
@@ -109,6 +114,12 @@ local botLastMs    = 0
 local botBtn       = nil
 local botStatusLabel   = nil
 local botStatusClearAt = 0
+
+-- dodge (Bot Play only): times come from dodge notes/events in the chart, or
+-- from DODGE_SCHEDULES for songs whose dodge lives in the song script
+local botDodges     = nil
+local botDodgeIndex = 1
+local dodgeHoldMs   = 400
 
 -- ── GUI ──────────────────────────────────────────────────────────────────
 local guiRef = nil
@@ -211,13 +222,54 @@ local function loadChart(song)
 	local lastErr = nil
 	for _, name in ipairs(names) do
 		local chart, info = AnimLib.Chart.Find(name)
-		if chart then return chart.notes, info end
+		if chart then return chart.notes, info, chart.events end
 		lastErr = info
 	end
 	return nil, lastErr or "chart not found"
 end
 
 -- ── MUSIC ─────────────────────────────────────────────────
+-- ── DODGE (Bot Play only) ─────────────────────────────────────
+-- Songs whose dodge mechanic lives in the song script instead of a chart
+-- field: chart name (lowercase, no .json) -> dodge times in ms.
+-- ballin: the 15 SPACE dodge steps from the original Ballin song script
+-- (steps 200..3626), converted to ms with the song's BPM changes
+-- (150 -> 300 -> 160 -> 300 bpm).
+-- >>> SBDodge >>>
+local DODGE_SCHEDULES = {
+	["im-ballin-bro"] = {
+		20000, 20600, 21200, 22100, 27800, 28500, 79300, 85600,
+		187625, 191281.25, 192312.5, 200656.25, 221000, 236843.75, 251937.5,
+	},
+}
+
+local function chartDodgeKey(song)
+	return (tostring((song and song.chart) or ""):lower():gsub("%.json$", ""))
+end
+
+local function buildDodgeTimes(song, notes, events)
+	local times = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and tostring(n.kind or ""):lower():find("dodge", 1, true) then
+			table.insert(times, n.time)
+		end
+	end
+	for _, ev in ipairs(events or {}) do
+		if type(ev) == "table" and tostring(ev.name or ""):lower():find("dodge", 1, true) then
+			table.insert(times, ev.time)
+		end
+	end
+	if #times == 0 then
+		local sched = DODGE_SCHEDULES[chartDodgeKey(song)]
+		if sched then
+			for _, t in ipairs(sched) do table.insert(times, t) end
+		end
+	end
+	table.sort(times, function(a, b) return a < b end)
+	return times
+end
+-- <<< SBDodge <<<
+
 local function playMusic(fileName)
 	if not fileName or fileName == "" then return false end
 	local ok, err = pcall(function()
@@ -269,9 +321,11 @@ local function botStart()
 	botIndex = 1
 	botHoldUntil = nil
 	botLastMs = 0
+	botDodges = nil
+	botDodgeIndex = 1
 	botRelease()
 	local song = SONGS[currentSong]
-	local notes, info = loadChart(song)
+	local notes, info, events = loadChart(song)
 	if not notes then
 		warn("[SillyBilly] bot play: " .. tostring(info))
 		return nil, info
@@ -282,6 +336,17 @@ local function botStart()
 		return nil, info
 	end
 	botNotes = notes
+	botDodges = buildDodgeTimes(song, notes, events)
+	botDodgeIndex = 1
+	local dodgeCount = #botDodges
+	if dodgeCount > 0 then
+		if animDodge then
+			info = tostring(info) .. " + " .. dodgeCount .. " dodges"
+		else
+			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. ")"
+			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. ")")
+		end
+	end
 	playMusic(song.file)
 	return notes, info
 end
@@ -310,6 +375,8 @@ local function setBotPlay(on)
 	else
 		botPlay = false
 		botRelease()
+		botDodges = nil
+		botDodgeIndex = 1
 		setState("idle")
 		setBotStatus("", false)
 	end
@@ -398,10 +465,20 @@ m.Init = function(figure)
 		down  = load(ASSETS.reanimated.down,  false),
 	}
 
+	animDodge = nil
+	for _, f in ipairs(DODGE_ANIMS) do
+		local a = load(f, false)
+		if a and a.track then
+			animDodge = a
+			break
+		end
+	end
+
 	allAnims = {}
 	for _, a in ipairs({
 		animIdle, animRight, animLeft, animUp, animDown,
 		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
+		animDodge,
 	}) do
 		if a then table.insert(allAnims, a) end
 	end
@@ -409,10 +486,22 @@ m.Init = function(figure)
 	local h = figure:FindFirstChildOfClass("Humanoid")
 	if h then h.WalkSpeed = 0; h.JumpPower = 0; h.AutoRotate = false end
 
+	dodgeHoldMs = 400
+	if animDodge then
+		local okLen, len = pcall(function()
+			local tr = animDodge.track
+			return tr and (tr.Time or tr.Duration or tr.time)
+		end)
+		if okLen and type(len) == "number" and len > 0 then
+			dodgeHoldMs = math.clamp(len * 1000, 150, 800)
+		end
+	end
+
 	waitingIdle = false; idleTimer = 0
 	pressDir = nil; pressAnim = nil; heldDir = nil
 	locked = false; lockedAnim = nil
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
+	botDodges = nil; botDodgeIndex = 1
 
 	playMusic(SONGS[currentSong].file)
 
@@ -700,8 +789,27 @@ m.Update = function(dt, figure)
 			-- song looped back to the start
 			botRelease()
 			botIndex = 1
+			botDodgeIndex = 1
 		end
 		botLastMs = nowMs
+
+		-- dodge (Bot Play only): play the dodge anim at each dodge time and hold
+		-- it for its length; chart notes inside the hold are skipped
+		if botDodges then
+			local due = false
+			while botDodgeIndex <= #botDodges and nowMs >= botDodges[botDodgeIndex] do
+				botDodgeIndex = botDodgeIndex + 1
+				due = true
+			end
+			if due and animDodge then
+				if locked then botRelease() end
+				forcePlay(animDodge, true)
+				locked = true
+				lockedAnim = animDodge
+				lockedAnim.looped = false
+				botHoldUntil = nowMs + dodgeHoldMs
+			end
+		end
 
 		if locked and botHoldUntil and nowMs >= botHoldUntil then
 			botRelease()
@@ -711,15 +819,17 @@ m.Update = function(dt, figure)
 		while botIndex <= #botNotes and botNotes[botIndex].time <= nowMs do
 			local n = botNotes[botIndex]
 			botIndex = botIndex + 1
-			local dir = NOTE_DIRS[n.col + 1]
-			if dir then
-				if locked then botRelease() end
-				setState(dir)
-				if n.sustain > 0 then
-					locked = true
-					lockedAnim = pressAnim
-					if lockedAnim then lockedAnim.looped = true end
-					botHoldUntil = n.time + n.sustain
+			if not (locked and lockedAnim == animDodge) then
+				local dir = NOTE_DIRS[n.col + 1]
+				if dir then
+					if locked then botRelease() end
+					setState(dir)
+					if n.sustain > 0 then
+						locked = true
+						lockedAnim = pressAnim
+						if lockedAnim then lockedAnim.looped = true end
+						botHoldUntil = n.time + n.sustain
+					end
 				end
 			end
 		end
@@ -752,6 +862,7 @@ m.Destroy = function(figure)
 	if h then h.WalkSpeed = 16; h.JumpPower = 50; h.AutoRotate = true end
 
 	animIdle = nil; animRight = nil; animLeft = nil; animUp = nil; animDown = nil
+	animDodge = nil
 	animReanim = {}
 
 	state = "none"; waitingIdle = false; idleTimer = 0
@@ -759,6 +870,7 @@ m.Destroy = function(figure)
 	heldDir = nil; locked = false; lockedAnim = nil
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
 	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
+	botDodges = nil; botDodgeIndex = 1
 	_G._SBFigure = nil
 end
 
