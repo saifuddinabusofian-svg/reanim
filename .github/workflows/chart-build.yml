@@ -9,6 +9,7 @@ on:
       - .github/patch_module.py
       - .github/patch_dodge.py
       - .github/patch_dodge_module.py
+      - .github/patch_song.py
       - .github/make_test.py
       - .github/make_dodge_test.py
       - .github/workflows/chart-build.yml
@@ -48,6 +49,13 @@ jobs:
 
       - name: Patch silly_billy module (dodge anim for Bot Play)
         run: python3 .github/patch_dodge_module.py modules/silly_billy.lua modules/silly_billy.lua
+
+      - name: Patch obliterated song (module + reanim media map)
+        run: python3 .github/patch_song.py
+
+      - name: Verify obliterated song wiring
+        run: |
+          grep -n "obliterated" modules/silly_billy.lua source/reanim.lua
 
       - name: Install Luau 0.751
         run: |

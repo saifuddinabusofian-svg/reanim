@@ -17,16 +17,17 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/saifuddinabusofian-sv
 
 The silly_billy songs download from this repo's `content/` folder into `UhhhhhhReanim/Content/Sounds/` too. `UhhhhhhChartMedia` in `source/reanim.lua` maps the moveset's file names to the files in `content/`:
 
-- `huggy music.mp3` -> `huggy_music.mp3`
+- `huggy music.mp3` -> `huggy music.mp3`
 - `mathismath.mp3` -> `mathismath.mp3`
-- `Im-ballin-bro.mp3` -> `im-ballin-bro.mp3`
-- `Im-boxing-match-man.mp3` -> `im-boxing-match-man.mp3`
+- `Im-ballin-bro.mp3` -> `Im-ballin-bro.mp3`
+- `Im-boxing-match-man.mp3` -> `Im-boxing-match-man.mp3`
+- `obliterated.mp3` -> `obliterated.mp3`
 
-Upload the four mp3s to `content/` with those names (lowercase, underscores) and they get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
+All five mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
 
 ## Files
 
-- `content/` - the four FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`); add the four songs here under the names above
+- `content/` - the five FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`) and the five mp3s
 - `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
 - `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`, `UhhhhhhChartMedia` song downloads)
 - `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above
