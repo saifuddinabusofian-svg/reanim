@@ -1,11 +1,23 @@
 # reanim
 
-Uhhhhhh `reanim.lua` with `.json` animation support (fork of STEVE-916-create/Uhhhhhh; original author header kept in the file).
+Uhhhhhh `reanim.lua` with `.json` animation support and built-in FNF chart reading (fork of STEVE-916-create/Uhhhhhh; original author header kept in the file).
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/saifuddinabusofian-svg/reanim/main/source/reanim.lua"))()
 ```
 
-A module can use it like `m.Assets = {"MyDance.json", "MyDance.mp3"}` then `AnimLib.Track.fromfile(AssetGetPathFromFilename("MyDance.json"))`.
+## Built-in FNF chart support (`AnimLib.Chart`)
 
-Assets still load from STEVE-916-create/Uhhhhhh. Edit `UhhhhhhRepo`, `UhhhhhhBranch` and `UhhhhhhStoreRepo` at the top of the file (lines 28-30) if you host `content/` and `uiassets/` yourself.
+- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes).
+- Flat Psych charts: `notes.normal` / `notes.hard` / ... arrays of `{t, d, l, k}` where `d` 0-3 is the player side and 4-7 the opponent side. Legacy section charts (`song.notes[].sectionNotes` with `mustHitSection`) are also read.
+- `AnimLib.Chart.Find(name, difficulty)` looks in `UhhhhhhReanim/Content/Anims/`, `.../Unknown/`, `.../Content/` (case-insensitive, normalized name match).
+- `.json` entries in a moveset's `m.Assets` download from this repo's `content/` folder into `UhhhhhhReanim/Content/Anims/`, and a missing `.json` no longer blocks `AssetEnsure`.
+
+## Files
+
+- `content/` - the four FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`)
+- `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
+- `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`)
+- `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above
+
+Other assets (anims, mp3s, modules) still load from `STEVE-916-create/Uhhhhhh`; edit `UhhhhhhRepo`, `UhhhhhhBranch` and `UhhhhhhStoreRepo` at the top of the file if you host them yourself.
