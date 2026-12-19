@@ -7,8 +7,10 @@ on:
       - .github/patch_reanim.py
       - .github/patch_media.py
       - .github/patch_module.py
+      - .github/patch_dodge.py
+      - .github/patch_dodge_module.py
       - .github/make_test.py
-      - .github/probe_dodge.py
+      - .github/make_dodge_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -28,6 +30,9 @@ jobs:
       - name: Patch reanim.lua (songs from repo content)
         run: python3 .github/patch_media.py
 
+      - name: Patch reanim.lua (chart events)
+        run: python3 .github/patch_dodge.py
+
       - name: Fetch charts and module
         run: |
           mkdir -p content modules .build
@@ -38,11 +43,11 @@ jobs:
           curl -fsSL -o .build/silly_billy.lua "https://media.shapes.inc/uploads/chat/71d4d9590aa22e1b/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/silly_billy.lua"
           ls -la content .build
 
-      - name: Probe dodge markers
-        run: python3 .github/probe_dodge.py
-
       - name: Patch silly_billy module
         run: python3 .github/patch_module.py .build/silly_billy.lua modules/silly_billy.lua
+
+      - name: Patch silly_billy module (dodge anim for Bot Play)
+        run: python3 .github/patch_dodge_module.py modules/silly_billy.lua modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
@@ -61,10 +66,21 @@ jobs:
             echo "luau-analyze: no SyntaxError"
           fi
 
+      - name: Compile check silly_billy.lua
+        run: |
+          if [ -x ./luau-bin/luau-compile ]; then
+            ./luau-bin/luau-compile --null modules/silly_billy.lua
+          fi
+
       - name: Run chart tests
         run: |
           python3 .github/make_test.py
           ./luau-bin/luau .build/test_chart.lua
+
+      - name: Run dodge tests
+        run: |
+          python3 .github/make_dodge_test.py
+          ./luau-bin/luau .build/test_dodge.lua
 
       - name: Commit results
         run: |
@@ -74,6 +90,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else
-            git commit -m "build: AnimLib.Chart built-in chart support + charts + patched module"
+            git commit -m "build: chart support + charts + patched module (dodge anim in Bot Play)"
             git push
           fi
