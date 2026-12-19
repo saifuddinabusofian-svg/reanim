@@ -38,6 +38,7 @@ local SONGS = {
 	{ label = "Fpe song",            file = "mathismath.mp3",          chart = "mathismath.json" },
 	{ label = "ballin",              file = "Im-ballin-bro.mp3",       chart = "im-ballin-bro.json" },
 	{ label = "boxing match",        file = "Im-boxing-match-man.mp3", chart = "im-boxing-match-man.json" },
+	{ label = "obliterated", file = "obliterated.mp3", chart = "obliterated-chart-erect.json" },
 }
 local currentSong = 1
 
