@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - .github/patch_reanim.py
+      - .github/patch_media.py
       - .github/patch_module.py
       - .github/make_test.py
       - .github/workflows/chart-build.yml
@@ -22,6 +23,9 @@ jobs:
 
       - name: Patch reanim.lua
         run: python3 .github/patch_reanim.py
+
+      - name: Patch reanim.lua (songs from repo content)
+        run: python3 .github/patch_media.py
 
       - name: Fetch charts and module
         run: |
