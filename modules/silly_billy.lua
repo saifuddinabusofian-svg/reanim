@@ -1,0 +1,768 @@
+-- SillyBillyMoveset.lua (boy / reanimated chance version)
+
+local modules = {}
+
+table.insert(modules, function()
+local m = {}
+
+m.ModuleType   = "MOVESET"
+m.Name         = "bf from Fnf"
+m.Description  = "bf is cool \u{1F60E}"
+m.InternalName = "boy Fnf"
+
+-- ── ASSET NAMES ──────────────────────────────────────────────────────────
+-- swap these strings once the new animation files are in
+local ASSETS = {
+	idle  = "boy idle.anim",
+	right = "boy right.anim",
+	left  = "boy left.anim",
+	up    = "boy up.anim",
+	down  = "boy down.anim",
+
+	-- the 4 reanimated variants, one per direction
+	reanimated = {
+		right = "reanimated right.anim",
+		left  = "reanimated left.anim",
+		up    = "reanimated up.anim",
+		down  = "reanimated down.anim",
+	},
+}
+
+-- song drop-down: display name -> file name + FNF chart json (file names stay out of the GUI)
+local SONGS = {
+	{ label = "huggy Wu Ugg's song", file = "huggy music.mp3",         chart = "huggy_music.json" },
+	{ label = "Fpe song",            file = "mathismath.mp3",          chart = "mathismath.json" },
+	{ label = "ballin",              file = "Im-ballin-bro.mp3",       chart = "im-ballin-bro.json" },
+	{ label = "boxing match",        file = "Im-boxing-match-man.mp3", chart = "im-boxing-match-man.json" },
+}
+local currentSong = 1
+
+-- either/or roll on every direction press: 0 = always boy, 1 = always reanimated
+local CHANCE_REANIMATED = 0.4
+
+-- hold a direction this long to lock the rolled anim and loop it until release
+local LONG_PRESS_TIME = 0.35
+
+-- FNF chart note data (0-3) -> moveset direction
+local NOTE_DIRS = { "left", "down", "up", "right" }
+
+-- Charts are NOT in m.Assets: reanim.lua refuses to start a moveset unless every
+-- m.Assets entry exists (AssetEnsure), so one missing chart would kill the whole
+-- moveset. loadChart reads the .json itself from disk or CHART_BASE_URL below.
+m.Assets = {
+	ASSETS.idle, ASSETS.right, ASSETS.left, ASSETS.up, ASSETS.down,
+	ASSETS.reanimated.right, ASSETS.reanimated.left,
+	ASSETS.reanimated.up, ASSETS.reanimated.down,
+}
+for _, s in ipairs(SONGS) do
+	table.insert(m.Assets, s.file)
+	if s.chart then table.insert(m.Assets, s.chart) end
+end
+
+m.Config = function(parent)
+	Util_CreateText(parent, "bf from Fnf", 20, Enum.TextXAlignment.Center)
+	Util_CreateSeparator(parent)
+	Util_CreateText(parent,
+		"Teclas:\n  Right = D\n  Up = W\n  Down = S\n  Left = A"
+			.. "\n  Reanimated chance = " .. math.floor(CHANCE_REANIMATED * 100) .. "%"
+			.. "\n  Long press = loops anim"
+			.. "\n  Bot Play = plays the song's .json chart"
+			.. "\n  Charts go in UhhhhhhReanim/Content/Anims/",
+		14, Enum.TextXAlignment.Left)
+end
+m.SaveConfig = function() return {} end
+m.LoadConfig  = function() end
+
+-- ── SERVICES ─────────────────────────────────────────────────────────────
+local Players              = game:GetService("Players")
+local ContextActionService = game:GetService("ContextActionService")
+
+-- ── ANIMS ────────────────────────────────────────────────────────────────
+local animIdle, animRight, animLeft, animUp, animDown
+local animReanim = {}
+
+-- ── SOUNDS ───────────────────────────────────────────────────────────────
+local bgMusic = nil
+
+-- ── STATE ────────────────────────────────────────────────────────────────
+local allAnims  = {}
+local animStart = {}
+local state     = "none"
+local destroyed = false
+
+local idleTimer   = 0
+local IDLE_DELAY  = 1.0
+local waitingIdle = false
+
+-- long-press lock: the roll happens once at press, then sticks while held
+local pressDir, pressTime, pressAnim = nil, 0, nil
+local heldDir    = nil
+local locked     = false
+local lockedAnim = nil
+
+-- bot play: auto-plays the current song's FNF chart (chart only runs while this is on)
+local botPlay      = false
+local botNotes     = nil
+local botIndex     = 1
+local botHoldUntil = nil
+local botLastMs    = 0
+local botBtn       = nil
+local botStatusLabel   = nil
+local botStatusClearAt = 0
+
+-- ── GUI ──────────────────────────────────────────────────────────────────
+local guiRef = nil
+
+-- ── HELPERS ──────────────────────────────────────────────────────────────
+local function startFresh(anim)
+	animStart[anim] = os.clock()
+	anim.weight     = 1
+end
+
+local function setOnly(anim, oneShot)
+	for _, a in ipairs(allAnims) do a.weight = 0 end
+	if anim then
+		if oneShot then startFresh(anim) else anim.weight = 1 end
+	end
+end
+
+local function normalAnim(dir)
+	if dir == "right" then return animRight
+	elseif dir == "left"  then return animLeft
+	elseif dir == "up"    then return animUp
+	elseif dir == "down"  then return animDown
+	end
+	return nil
+end
+
+-- FNF-style either/or: roll against CHANCE_REANIMATED, fall back to boy
+local function pickAnim(dir)
+	local variant = animReanim[dir]
+	if variant and CHANCE_REANIMATED > 0 and math.random() < CHANCE_REANIMATED then
+		return variant
+	end
+	return normalAnim(dir)
+end
+
+local function forcePlay(anim, oneShot)
+	setOnly(anim, oneShot)
+	waitingIdle = true
+	idleTimer   = 0
+end
+
+local function setState(newState)
+	if locked then return end
+	if newState == "idle" then
+		state = "idle"
+		setOnly(animIdle, false)
+		waitingIdle = false
+		idleTimer   = 0
+	elseif newState == "right" or newState == "left"
+		or newState == "up" or newState == "down" then
+		state      = newState
+		local anim = pickAnim(newState)
+		pressDir   = newState
+		pressTime  = os.clock()
+		pressAnim  = anim
+		heldDir    = newState
+		forcePlay(anim, true)
+	end
+end
+
+local function releaseDir(dir)
+	if botPlay then return end
+	if heldDir ~= dir then return end
+	heldDir = nil
+	if locked then
+		locked = false
+		if lockedAnim then lockedAnim.looped = false end
+		lockedAnim = nil
+		pressAnim  = nil
+		pressDir   = nil
+		setState("idle")
+	end
+end
+
+-- ── CHART (FNF .json) ────────────────────────────────────
+-- Parsing is built into reanim.lua (AnimLib.Chart): Psych flat charts
+-- (notes.normal: {t, d, l, k}) and legacy section charts. Charts are listed
+-- in m.Assets, so reanim.lua downloads them into UhhhhhhReanim/Content/Anims/.
+local function loadChart(song)
+	if not song then return nil, "no song selected" end
+	if not (AnimLib and AnimLib.Chart) then
+		return nil, "reanim.lua has no AnimLib.Chart - load the updated reanim.lua"
+	end
+	local names, seen = {}, {}
+	local function addName(n)
+		if type(n) ~= "string" or n == "" then return end
+		local key = n:lower()
+		if seen[key] then return end
+		seen[key] = true
+		table.insert(names, n)
+	end
+	addName(song.chart)
+	local fileBase = tostring(song.file or ""):gsub("%.[%w]+$", "")
+	for _, b in ipairs({fileBase, song.label}) do
+		if type(b) == "string" and b ~= "" then
+			addName(b .. ".json")
+			addName((b:gsub(" ", "_")) .. ".json")
+		end
+	end
+	local lastErr = nil
+	for _, name in ipairs(names) do
+		local chart, info = AnimLib.Chart.Find(name)
+		if chart then return chart.notes, info end
+		lastErr = info
+	end
+	return nil, lastErr or "chart not found"
+end
+
+-- ── MUSIC ─────────────────────────────────────────────────
+local function playMusic(fileName)
+	if not fileName or fileName == "" then return false end
+	local ok, err = pcall(function()
+		if bgMusic then
+			bgMusic:Stop()
+			bgMusic:Destroy()
+		end
+		bgMusic        = Instance.new("Sound")
+		bgMusic.SoundId = AssetGetContentId(fileName)
+		bgMusic.Volume  = 0.6
+		bgMusic.Looped  = true
+		bgMusic.Parent  = workspace.CurrentCamera or workspace
+		bgMusic:Play()
+	end)
+	if not ok then
+		warn("[SillyBilly] could not play music '" .. tostring(fileName) .. "': " .. tostring(err))
+	end
+	return ok
+end
+
+-- ── BOT PLAY ─────────────────────────────────────────────────────────────
+local function updateBotBtn()
+	if not botBtn then return end
+	if botPlay then
+		botBtn.Text                   = "Bot Play: ON"
+		botBtn.BackgroundColor3       = Color3.fromRGB(30, 110, 50)
+		botBtn.BackgroundTransparency = 0.35
+	else
+		botBtn.Text                   = "Bot Play: OFF"
+		botBtn.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+		botBtn.BackgroundTransparency = 0.7
+	end
+end
+
+local function botRelease()
+	if locked then
+		locked = false
+		if lockedAnim then lockedAnim.looped = false end
+		lockedAnim = nil
+	end
+	pressAnim = nil
+	pressDir = nil
+	heldDir = nil
+	botHoldUntil = nil
+end
+
+local function botStart()
+	botNotes = nil
+	botIndex = 1
+	botHoldUntil = nil
+	botLastMs = 0
+	botRelease()
+	local song = SONGS[currentSong]
+	local notes, info = loadChart(song)
+	if not notes then
+		warn("[SillyBilly] bot play: " .. tostring(info))
+		return nil, info
+	end
+	if type(AssetGetContentId) == "function" and AssetGetContentId(song.file) == "" then
+		info = "audio missing: " .. tostring(song.file)
+		warn("[SillyBilly] bot play: " .. info)
+		return nil, info
+	end
+	botNotes = notes
+	playMusic(song.file)
+	return notes, info
+end
+
+local function setBotStatus(text, isError)
+	if not botStatusLabel then return end
+	botStatusLabel.Text = text or ""
+	botStatusLabel.TextColor3 = isError and Color3.fromRGB(255, 130, 130) or Color3.fromRGB(150, 255, 170)
+	botStatusClearAt = (text and text ~= "") and (os.clock() + 6) or 0
+end
+
+local function setBotPlay(on)
+	if on then
+		local ok, notes, info = pcall(botStart)
+		if not ok then
+			notes, info = nil, "chart error: " .. tostring(notes)
+		end
+		if not notes then
+			botPlay = false
+			updateBotBtn()
+			setBotStatus("Bot Play off: " .. tostring(info), true)
+			return
+		end
+		botPlay = true
+		setBotStatus("Bot Play ON: " .. tostring(info) .. " (" .. #notes .. " notes)", false)
+	else
+		botPlay = false
+		botRelease()
+		setState("idle")
+		setBotStatus("", false)
+	end
+	updateBotBtn()
+end
+
+-- ── BUTTON helper (style copied from boyfriend_moveset) ──────────────────
+local function makeBtn(parent, label, w, h, posX, posY, onDown, onUp)
+	local btn = Instance.new("TextButton")
+	btn.Size                   = UDim2.new(0, w, 0, h)
+	btn.Position               = UDim2.new(0, posX, 0, posY)
+	btn.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+	btn.BackgroundTransparency = 0.7
+	btn.BorderSizePixel        = 0
+	btn.Text                   = label
+	btn.TextColor3             = Color3.new(1, 1, 1)
+	btn.TextSize               = 13
+	btn.Font                   = Enum.Font.GothamBold
+	btn.TextWrapped            = true
+	btn.TextStrokeTransparency = 0.5
+	btn.AutoButtonColor        = false
+	btn.Parent                 = parent
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color        = Color3.new(1, 1, 1)
+	stroke.Transparency = 0.6
+	stroke.Thickness    = 1
+	stroke.Parent       = btn
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 6)
+	corner.Parent       = btn
+
+	btn.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			btn.BackgroundTransparency = 0.4
+			if onDown then onDown() end
+		end
+	end)
+	btn.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			btn.BackgroundTransparency = 0.7
+			if onUp then onUp() end
+		end
+	end)
+	return btn
+end
+
+-- ── INIT ─────────────────────────────────────────────────────────────────
+m.Init = function(figure)
+	destroyed = false
+	_G._SBFigure = figure
+
+	-- nil-safe: a missing/renamed file warns instead of breaking the moveset
+	local function load(file, looped)
+		if not file or file == "" then return nil end
+		local ok, result = pcall(function()
+			local a      = AnimLib.Animator.new()
+			a.rig        = figure
+			a.track      = AnimLib.Track.fromfile(AssetGetPathFromFilename(file))
+			a.looped     = looped or false
+			a.speed      = 1
+			a.weight     = 0
+			animStart[a] = os.clock()
+			return a
+		end)
+		if ok then return result end
+		warn("[SillyBilly] could not load '" .. tostring(file) .. "': " .. tostring(result))
+		return nil
+	end
+
+	animIdle  = load(ASSETS.idle,  true)
+	-- right/left files play crossed in-game, so they load swizzled here
+	-- (if your renamed files stop being crossed, load them straight again)
+	animRight = load(ASSETS.left,  false)
+	animLeft  = load(ASSETS.right, false)
+	animUp    = load(ASSETS.up,    false)
+	animDown  = load(ASSETS.down,  false)
+
+	animReanim = {
+		right = load(ASSETS.reanimated.left,  false),
+		left  = load(ASSETS.reanimated.right, false),
+		up    = load(ASSETS.reanimated.up,    false),
+		down  = load(ASSETS.reanimated.down,  false),
+	}
+
+	allAnims = {}
+	for _, a in ipairs({
+		animIdle, animRight, animLeft, animUp, animDown,
+		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
+	}) do
+		if a then table.insert(allAnims, a) end
+	end
+
+	local h = figure:FindFirstChildOfClass("Humanoid")
+	if h then h.WalkSpeed = 0; h.JumpPower = 0; h.AutoRotate = false end
+
+	waitingIdle = false; idleTimer = 0
+	pressDir = nil; pressAnim = nil; heldDir = nil
+	locked = false; lockedAnim = nil
+	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
+
+	playMusic(SONGS[currentSong].file)
+
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local sg = Instance.new("ScreenGui")
+	sg.Name           = "SBGui"
+	sg.ResetOnSpawn   = false
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent         = playerGui
+	guiRef            = sg
+
+	local BTN_W    = 90
+	local BTN_H    = 90
+	local BTN_GAP  = 8
+	local TOTAL_W  = BTN_W * 4 + BTN_GAP * 3
+
+	local mainContainer = Instance.new("Frame")
+	mainContainer.Name                  = "MainBtns"
+	mainContainer.Size                  = UDim2.new(0, TOTAL_W, 0, BTN_H)
+	mainContainer.Position              = UDim2.new(0.5, -TOTAL_W/2, 1, -(BTN_H + 10))
+	mainContainer.BackgroundTransparency = 1
+	mainContainer.Parent                = sg
+
+	local btnDefs = {
+		{ label = "Right", dir = "right", key = Enum.KeyCode.D, fn = function() if not botPlay then setState("right") end end },
+		{ label = "Down",  dir = "down",  key = Enum.KeyCode.S, fn = function() if not botPlay then setState("down")  end end },
+		{ label = "Up",    dir = "up",    key = Enum.KeyCode.W, fn = function() if not botPlay then setState("up")    end end },
+		{ label = "Left",  dir = "left",  key = Enum.KeyCode.A, fn = function() if not botPlay then setState("left")  end end },
+	}
+
+	for i, d in ipairs(btnDefs) do
+		local x = (i - 1) * (BTN_W + BTN_GAP)
+		makeBtn(mainContainer, d.label, BTN_W, BTN_H, x, 0,
+			d.fn,
+			function() releaseDir(d.dir) end)
+		ContextActionService:BindAction("SB_Btn_" .. i, function(_, is, _)
+			if is == Enum.UserInputState.Begin then d.fn() end
+			if is == Enum.UserInputState.End or is == Enum.UserInputState.Cancel then releaseDir(d.dir) end
+		end, false, d.key)
+	end
+
+	-- ── CHANGE MUSIC (top: pick a song from the drop-down) ───────────────
+	local MUSIC_W = TOTAL_W
+	local MUSIC_H = 34
+	local musicFrame = Instance.new("Frame")
+	musicFrame.Size                  = UDim2.new(0, MUSIC_W, 0, MUSIC_H)
+	musicFrame.Position              = UDim2.new(0.5, -MUSIC_W/2, 1, -(BTN_H + MUSIC_H + 26))
+	musicFrame.BackgroundColor3      = Color3.fromRGB(40, 40, 40)
+	musicFrame.BackgroundTransparency = 0.2
+	musicFrame.Parent                = sg
+
+	local mCorner = Instance.new("UICorner")
+	mCorner.CornerRadius = UDim.new(0, 6)
+	mCorner.Parent       = musicFrame
+
+	local mLabel = Instance.new("TextLabel")
+	mLabel.Size                   = UDim2.new(0, 90, 1, 0)
+	mLabel.Position               = UDim2.new(0, 6, 0, 0)
+	mLabel.BackgroundTransparency = 1
+	mLabel.Text                   = "Change Music:"
+	mLabel.TextColor3             = Color3.new(1, 1, 1)
+	mLabel.TextSize               = 13
+	mLabel.Font                   = Enum.Font.GothamBold
+	mLabel.TextXAlignment         = Enum.TextXAlignment.Left
+	mLabel.Parent                 = musicFrame
+
+	local songBox = Instance.new("TextButton")
+	songBox.Size                   = UDim2.new(1, -(90 + 6 + 60 + 18), 1, -8)
+	songBox.Position               = UDim2.new(0, 96, 0, 4)
+	songBox.BackgroundColor3       = Color3.fromRGB(25, 25, 25)
+	songBox.BorderSizePixel        = 0
+	songBox.Text                   = SONGS[currentSong].label
+	songBox.TextColor3             = Color3.new(1, 1, 1)
+	songBox.TextSize               = 13
+	songBox.Font                   = Enum.Font.Gotham
+	songBox.TextTruncate           = Enum.TextTruncate.AtEnd
+	songBox.AutoButtonColor        = false
+	songBox.Parent                 = musicFrame
+
+	local sbCorner = Instance.new("UICorner")
+	sbCorner.CornerRadius = UDim.new(0, 4)
+	sbCorner.Parent       = songBox
+
+	local sbStroke = Instance.new("UIStroke")
+	sbStroke.Color        = Color3.new(1, 1, 1)
+	sbStroke.Transparency = 0.6
+	sbStroke.Thickness    = 1
+	sbStroke.Parent       = songBox
+
+	local arrow = Instance.new("TextLabel")
+	arrow.Size                   = UDim2.new(0, 16, 1, 0)
+	arrow.Position               = UDim2.new(1, -16, 0, 0)
+	arrow.BackgroundTransparency = 1
+	arrow.Text                   = "v"
+	arrow.TextColor3             = Color3.new(1, 1, 1)
+	arrow.TextSize               = 12
+	arrow.Font                   = Enum.Font.GothamBold
+	arrow.Parent                 = songBox
+
+	-- ── BOT PLAY toggle (above the song bar) ─────────────────────────────
+	local BOT_W = 130
+	local BOT_H = 30
+	local botButton = Instance.new("TextButton")
+	botButton.Size                   = UDim2.new(0, BOT_W, 0, BOT_H)
+	botButton.Position               = UDim2.new(0.5, -MUSIC_W/2, 1, -(BTN_H + MUSIC_H + 26 + BOT_H + 8))
+	botButton.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+	botButton.BackgroundTransparency = 0.7
+	botButton.BorderSizePixel        = 0
+	botButton.Text                   = "Bot Play: OFF"
+	botButton.TextColor3             = Color3.new(1, 1, 1)
+	botButton.TextSize               = 13
+	botButton.Font                   = Enum.Font.GothamBold
+	botButton.TextStrokeTransparency = 0.5
+	botButton.AutoButtonColor        = false
+	botButton.Parent                 = sg
+
+	local botStroke = Instance.new("UIStroke")
+	botStroke.Color        = Color3.new(1, 1, 1)
+	botStroke.Transparency = 0.6
+	botStroke.Thickness    = 1
+	botStroke.Parent       = botButton
+
+	local botCorner = Instance.new("UICorner")
+	botCorner.CornerRadius = UDim.new(0, 6)
+	botCorner.Parent       = botButton
+
+	botBtn = botButton
+	updateBotBtn()
+
+	local statusLabel = Instance.new("TextLabel")
+	statusLabel.Size                   = UDim2.new(0, MUSIC_W - BOT_W - 8, 0, BOT_H)
+	statusLabel.Position               = UDim2.new(0.5, -MUSIC_W/2 + BOT_W + 8, 1, -(BTN_H + MUSIC_H + 26 + BOT_H + 8))
+	statusLabel.BackgroundTransparency = 1
+	statusLabel.Text                   = ""
+	statusLabel.TextColor3             = Color3.fromRGB(150, 255, 170)
+	statusLabel.TextSize               = 12
+	statusLabel.Font                   = Enum.Font.Gotham
+	statusLabel.TextXAlignment         = Enum.TextXAlignment.Left
+	statusLabel.TextTruncate           = Enum.TextTruncate.AtEnd
+	statusLabel.Parent                 = sg
+	botStatusLabel   = statusLabel
+	botStatusClearAt = 0
+
+	-- same input path as the direction buttons: mouse AND touch, toggles on press
+	botButton.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			botButton.BackgroundTransparency = 0.4
+			setBotPlay(not botPlay)
+		end
+	end)
+	botButton.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			updateBotBtn()
+		end
+	end)
+
+	-- drop-down list, built lazily so it sits above the other GUI bits
+	local listFrame = nil
+	local function closeList()
+		if listFrame then listFrame:Destroy(); listFrame = nil end
+	end
+	local function selectSong(i)
+		closeList()
+		if i == currentSong then return end
+		currentSong = i
+		songBox.Text = SONGS[i].label
+		if botPlay then
+			local ok, notes, info = pcall(botStart)
+			if not ok then notes, info = nil, "chart error: " .. tostring(notes) end
+			if not notes then
+				botPlay = false
+				botRelease()
+				updateBotBtn()
+				playMusic(SONGS[i].file)
+				setBotStatus("Bot Play off: " .. tostring(info), true)
+			end
+		else
+			playMusic(SONGS[i].file)
+		end
+	end
+	local function openList()
+		if listFrame then closeList() return end
+		local listH = 30 * #SONGS
+		local belowY = songBox.AbsolutePosition.Y + songBox.AbsoluteSize.Y + 4
+		local viewH = (guiRef and guiRef.AbsoluteSize.Y) or 0
+		local listY = belowY
+		if viewH > 0 and belowY + listH > viewH then
+			listY = songBox.AbsolutePosition.Y - listH - 4
+		end
+		listFrame = Instance.new("Frame")
+		listFrame.Size                  = UDim2.new(0, songBox.AbsoluteSize.X, 0, listH)
+		listFrame.Position              = UDim2.new(0, songBox.AbsolutePosition.X, 0, listY)
+		listFrame.BackgroundColor3      = Color3.fromRGB(25, 25, 25)
+		listFrame.BorderSizePixel       = 0
+		listFrame.ZIndex               = 20
+		listFrame.Parent                = sg
+		local lCorner = Instance.new("UICorner")
+		lCorner.CornerRadius = UDim.new(0, 4)
+		lCorner.Parent       = listFrame
+		local lStroke = Instance.new("UIStroke")
+		lStroke.Color        = Color3.new(1, 1, 1)
+		lStroke.Transparency = 0.6
+		lStroke.Thickness    = 1
+		lStroke.Parent       = listFrame
+
+		for i, s in ipairs(SONGS) do
+			local row = Instance.new("TextButton")
+			row.Size                   = UDim2.new(1, 0, 0, 30)
+			row.Position               = UDim2.new(0, 0, 0, (i - 1) * 30)
+			row.BackgroundColor3       = (i == currentSong) and Color3.fromRGB(60, 60, 60) or Color3.fromRGB(25, 25, 25)
+			row.BorderSizePixel        = 0
+			row.Text                   = s.label
+			row.TextColor3             = Color3.new(1, 1, 1)
+			row.TextSize               = 13
+			row.Font                   = Enum.Font.Gotham
+			row.TextXAlignment         = Enum.TextXAlignment.Left
+			row.AutoButtonColor        = false
+			row.ZIndex                 = 21
+			row.Parent                 = listFrame
+			local rPad = Instance.new("UIPadding")
+			rPad.PaddingLeft = UDim.new(0, 8)
+			rPad.Parent      = row
+			row.MouseButton1Click:Connect(function() selectSong(i) end)
+		end
+	end
+	songBox.MouseButton1Click:Connect(openList)
+
+	-- click anywhere else closes the list
+	local inputConn = game:GetService("UserInputService").InputBegan:Connect(function(input)
+		if not listFrame then return end
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			local pos = input.Position
+			local insideBox = pos.X >= songBox.AbsolutePosition.X and pos.X <= songBox.AbsolutePosition.X + songBox.AbsoluteSize.X
+				and pos.Y >= songBox.AbsolutePosition.Y and pos.Y <= songBox.AbsolutePosition.Y + songBox.AbsoluteSize.Y
+			local insideList = listFrame and pos.X >= listFrame.AbsolutePosition.X and pos.X <= listFrame.AbsolutePosition.X + listFrame.AbsoluteSize.X
+				and pos.Y >= listFrame.AbsolutePosition.Y and pos.Y <= listFrame.AbsolutePosition.Y + listFrame.AbsoluteSize.Y
+			if not insideBox and not insideList then closeList() end
+		end
+	end)
+	if guiRef then
+		guiRef.Destroying:Connect(function()
+			if inputConn then inputConn:Disconnect() end
+		end)
+	end
+
+	state = "none"
+	setState("idle")
+end
+
+-- ── UPDATE ───────────────────────────────────────────────────────────────
+m.Update = function(dt, figure)
+	if destroyed then return end
+
+	local h = figure:FindFirstChildOfClass("Humanoid")
+	if h then
+		if h.WalkSpeed ~= 0 then h.WalkSpeed = 0 end
+		if h.JumpPower  ~= 0 then h.JumpPower  = 0 end
+	end
+
+	if botStatusClearAt > 0 and os.clock() >= botStatusClearAt then
+		botStatusClearAt = 0
+		setBotStatus("", false)
+	end
+
+	-- long press detected: freeze the rolled anim and loop it until release
+	if not botPlay and heldDir and not locked and pressAnim
+		and (os.clock() - pressTime) >= LONG_PRESS_TIME then
+		locked = true
+		lockedAnim = pressAnim
+		lockedAnim.looped = true
+	end
+
+	if waitingIdle and not locked then
+		idleTimer = idleTimer + dt
+		if idleTimer >= IDLE_DELAY then setState("idle") end
+	end
+
+	-- bot play: run the current song's chart off the music clock
+	if botPlay and botNotes and bgMusic and bgMusic.IsPlaying then
+		local nowMs = bgMusic.TimePosition * 1000
+		if nowMs + 500 < botLastMs then
+			-- song looped back to the start
+			botRelease()
+			botIndex = 1
+		end
+		botLastMs = nowMs
+
+		if locked and botHoldUntil and nowMs >= botHoldUntil then
+			botRelease()
+			setState("idle")
+		end
+
+		while botIndex <= #botNotes and botNotes[botIndex].time <= nowMs do
+			local n = botNotes[botIndex]
+			botIndex = botIndex + 1
+			local dir = NOTE_DIRS[n.col + 1]
+			if dir then
+				if locked then botRelease() end
+				setState(dir)
+				if n.sustain > 0 then
+					locked = true
+					lockedAnim = pressAnim
+					if lockedAnim then lockedAnim.looped = true end
+					botHoldUntil = n.time + n.sustain
+				end
+			end
+		end
+	end
+
+	local now = os.clock()
+	for _, a in ipairs(allAnims) do
+		if a and a.weight > 0 then
+			a:Step(now - (animStart[a] or now))
+		end
+	end
+end
+
+-- ── DESTROY ──────────────────────────────────────────────────────────────
+m.Destroy = function(figure)
+	destroyed = true
+
+	if guiRef then guiRef:Destroy(); guiRef = nil end
+	if bgMusic then bgMusic:Stop(); bgMusic:Destroy(); bgMusic = nil end
+
+	for _, act in ipairs({"SB_Btn_1", "SB_Btn_2", "SB_Btn_3", "SB_Btn_4"}) do
+		ContextActionService:UnbindAction(act)
+	end
+
+	for _, a in ipairs(allAnims) do a.weight = 0 end
+	table.clear(allAnims)
+	table.clear(animStart)
+
+	local h = figure and figure:FindFirstChildOfClass("Humanoid")
+	if h then h.WalkSpeed = 16; h.JumpPower = 50; h.AutoRotate = true end
+
+	animIdle = nil; animRight = nil; animLeft = nil; animUp = nil; animDown = nil
+	animReanim = {}
+
+	state = "none"; waitingIdle = false; idleTimer = 0
+	pressDir = nil; pressTime = 0; pressAnim = nil
+	heldDir = nil; locked = false; lockedAnim = nil
+	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
+	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
+	_G._SBFigure = nil
+end
+
+return m
+end)
+
+return modules
