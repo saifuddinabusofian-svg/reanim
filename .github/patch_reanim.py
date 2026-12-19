@@ -4,80 +4,75 @@ from pathlib import Path
 path = Path("source/reanim.lua")
 src = path.read_text(encoding="utf-8")
 
-old_lookup = (
-    'local function AssetGetPathFromFilename(filename)\n'
-    '\tlocal filetype = "Unknown/"\n'
-    '\tlocal lower = filename:lower()\n'
-    '\tif lower:sub(-4, -1) == ".mp3" then\n'
-    '\t\tfiletype = "Sounds/"\n'
-    '\telseif lower:sub(-5, -1) == ".anim" or lower:sub(-5, -1) == ".json" then\n'
-    '\t\tfiletype = "Anims/"\n'
-)
+old_lookup = r'''local function AssetGetPathFromFilename(filename)
+	local filetype = "Unknown/"
+	local lower = filename:lower()
+	if lower:sub(-4, -1) == ".mp3" then
+		filetype = "Sounds/"
+	elseif lower:sub(-5, -1) == ".anim" or lower:sub(-5, -1) == ".json" then
+		filetype = "Anims/"
+'''
 
-new_lookup = (
-    'local function AssetGetPathFromFilename(filename)\n'
-    '\tlocal lower = filename:lower()\n'
-    '\tif lower:sub(-5, -1) == ".json" then\n'
-    '\t\tfor _, dir in ipairs({"Anims/", "Unknown/", ""}) do\n'
-    '\t\t\tlocal candidate = "UhhhhhhReanim/Content/" .. dir .. filename\n'
-    '\t\t\tlocal s, exists = pcall(isfile, candidate)\n'
-    '\t\t\tif s and exists then\n'
-    '\t\t\t\treturn candidate\n'
-    '\t\t\tend\n'
-    '\t\tend\n'
-    '\t\tfor _, dir in ipairs({"UhhhhhhReanim/Content/Anims", "UhhhhhhReanim/Content/Unknown", "UhhhhhhReanim/Content"}) do\n'
-    '\t\t\tlocal s, items = pcall(listfiles, dir)\n'
-    '\t\t\tif s and type(items) == "table" then\n'
-    '\t\t\t\tfor _, item in ipairs(items) do\n'
-    '\t\t\t\t\tlocal name = tostring(item):match("([^/\\\\]+)$")\n'
-    '\t\t\t\t\tif name and name:lower() == lower then\n'
-    '\t\t\t\t\t\treturn item\n'
-    '\t\t\t\t\tend\n'
-    '\t\t\t\tend\n'
-    '\t\t\tend\n'
-    '\t\tend\n'
-    '\t\treturn "UhhhhhhReanim/Content/Anims/" .. filename\n'
-    '\tend\n'
-    '\tlocal filetype = "Unknown/"\n'
-    '\tif lower:sub(-4, -1) == ".mp3" then\n'
-    '\t\tfiletype = "Sounds/"\n'
-    '\telseif lower:sub(-5, -1) == ".anim" then\n'
-    '\t\tfiletype = "Anims/"\n'
-)
+new_lookup = r'''local function AssetGetPathFromFilename(filename)
+	local lower = filename:lower()
+	if lower:sub(-5, -1) == ".json" then
+		for _, dir in ipairs({"UhhhhhhReanim/Content/Anims", "UhhhhhhReanim/Content/Unknown", "UhhhhhhReanim/Content"}) do
+			local candidate = dir .. "/" .. filename
+			local s, exists = pcall(isfile, candidate)
+			if s and exists then
+				return candidate
+			end
+			local s2, items = pcall(listfiles, dir)
+			if s2 and type(items) == "table" then
+				for _, item in ipairs(items) do
+					local itemPath = item
+					if type(itemPath) == "string" and not itemPath:find("[/\\]") then
+						itemPath = dir .. "/" .. itemPath
+					end
+					local name = type(itemPath) == "string" and itemPath:match("([^/\\]+)$") or nil
+					if name and name:lower() == lower then
+						return itemPath
+					end
+				end
+			end
+		end
+		return "UhhhhhhReanim/Content/Anims/" .. filename
+	end
+	local filetype = "Unknown/"
+	if lower:sub(-4, -1) == ".mp3" then
+		filetype = "Sounds/"
+	elseif lower:sub(-5, -1) == ".anim" then
+		filetype = "Anims/"
+'''
 
-old_ensure = (
-    'local function AssetEnsure(list)\n'
-    '\tlocal ok = true\n'
-    '\tfor _,filename in list do\n'
-    '\t\tif not AssetDownload(filename) then\n'
-    '\t\t\tok = false\n'
-    '\t\tend\n'
-    '\tend\n'
-    '\treturn ok\n'
-    'end\n'
-)
+old_ensure = r'''local function AssetEnsure(list)
+	local ok = true
+	for _,filename in list do
+		if not AssetDownload(filename) then
+			ok = false
+		end
+	end
+	return ok
+end
+'''
 
-new_ensure = (
-    'local function AssetEnsure(list)\n'
-    '\tlocal ok = true\n'
-    '\tfor _,filename in list do\n'
-    '\t\tif filename:lower():sub(-5, -1) == ".json" then\n'
-    '\t\t\tAssetDownload(filename)\n'
-    '\t\telseif not AssetDownload(filename) then\n'
-    '\t\t\tok = false\n'
-    '\t\tend\n'
-    '\tend\n'
-    '\treturn ok\n'
-    'end\n'
-)
+new_ensure = r'''local function AssetEnsure(list)
+	local ok = true
+	for _,filename in list do
+		if not AssetDownload(filename) then
+			if filename:lower():sub(-5, -1) ~= ".json" then
+				ok = false
+			end
+		end
+	end
+	return ok
+end
+'''
 
-if src.count(old_lookup) != 1:
-    sys.exit("lookup anchor count: %d" % src.count(old_lookup))
-if src.count(old_ensure) != 1:
-    sys.exit("ensure anchor count: %d" % src.count(old_ensure))
-
-src = src.replace(old_lookup, new_lookup, 1)
-src = src.replace(old_ensure, new_ensure, 1)
+for name, old, new in (("lookup", old_lookup, new_lookup), ("ensure", old_ensure, new_ensure)):
+    if src.count(old) != 1:
+        sys.exit("anchor count %s: %d" % (name, src.count(old)))
+    src = src.replace(old, new, 1)
 
 path.write_text(src, encoding="utf-8")
-print("patched", len(src))
+print("patched reanim.lua:", len(src), "chars")
