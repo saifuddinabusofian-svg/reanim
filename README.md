@@ -22,12 +22,15 @@ The silly_billy songs download from this repo's `content/` folder into `UhhhhhhR
 - `Im-ballin-bro.mp3` -> `Im-ballin-bro.mp3`
 - `Im-boxing-match-man.mp3` -> `Im-boxing-match-man.mp3`
 - `obliterated.mp3` -> `obliterated.mp3`
+- `ruckus.mp3` -> `ruckus.mp3`
+- `sporting.mp3` -> `sporting.mp3`
+- `target-practice.mp3` -> `target-practice.mp3`
 
-All five mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
+All eight mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
 
 ## Files
 
-- `content/` - the five FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`) and the five mp3s
+- `content/` - the eight FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`) and the eight mp3s
 - `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
 - `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`, `UhhhhhhChartMedia` song downloads)
 - `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above

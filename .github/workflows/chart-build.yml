@@ -10,8 +10,10 @@ on:
       - .github/patch_dodge.py
       - .github/patch_dodge_module.py
       - .github/patch_song.py
+      - .github/patch_newsongs.py
       - .github/make_test.py
       - .github/make_dodge_test.py
+      - .github/make_newsong_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -53,9 +55,12 @@ jobs:
       - name: Patch obliterated song (module + reanim media map)
         run: python3 .github/patch_song.py
 
-      - name: Verify obliterated song wiring
+      - name: Patch new songs (ruckus, sporting, target practice)
+        run: python3 .github/patch_newsongs.py
+
+      - name: Verify song wiring
         run: |
-          grep -n "obliterated" modules/silly_billy.lua source/reanim.lua
+          grep -n "obliterated\|ruckus\|sporting\|target-practice" modules/silly_billy.lua source/reanim.lua
 
       - name: Install Luau 0.751
         run: |
@@ -89,6 +94,11 @@ jobs:
         run: |
           python3 .github/make_dodge_test.py
           ./luau-bin/luau .build/test_dodge.lua
+
+      - name: Run new chart tests (legacy section charts)
+        run: |
+          python3 .github/make_newsong_test.py
+          ./luau-bin/luau .build/test_newsongs.lua
 
       - name: Commit results
         run: |
