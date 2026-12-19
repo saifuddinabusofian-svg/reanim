@@ -46,9 +46,9 @@ local LONG_PRESS_TIME = 0.35
 -- FNF chart note data (0-3) -> moveset direction
 local NOTE_DIRS = { "left", "down", "up", "right" }
 
--- Charts are NOT in m.Assets: reanim.lua refuses to start a moveset unless every
--- m.Assets entry exists (AssetEnsure), so one missing chart would kill the whole
--- moveset. loadChart reads the .json itself from disk or CHART_BASE_URL below.
+-- Charts are in m.Assets: reanim.lua downloads .json charts from this repo's
+-- content/ folder into UhhhhhhReanim/Content/Anims/ (AnimLib.Chart.Find), and
+-- a missing .json no longer blocks AssetEnsure.
 m.Assets = {
 	ASSETS.idle, ASSETS.right, ASSETS.left, ASSETS.up, ASSETS.down,
 	ASSETS.reanimated.right, ASSETS.reanimated.left,
