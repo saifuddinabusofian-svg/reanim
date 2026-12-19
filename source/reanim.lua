@@ -8153,6 +8153,14 @@ local function EnsureUrlEncode(source)
 		return string.format("%%%02X", string.byte(c))
 	end)
 end
+
+-- FNF songs for the silly_billy moveset: local file name (Content/Sounds) -> file name in this repo's content/.
+local UhhhhhhChartMedia = {
+	["huggy music.mp3"] = "huggy_music.mp3",
+	["mathismath.mp3"] = "mathismath.mp3",
+	["im-ballin-bro.mp3"] = "im-ballin-bro.mp3",
+	["im-boxing-match-man.mp3"] = "im-boxing-match-man.mp3",
+}
 local function AssetDownloadAgent(source, filename, path)
 	if isfile(path) then return true end
 	if _Assetdownloading[filename] then return false end
@@ -8191,6 +8199,8 @@ local function AssetDownload(filename)
 		source = table.concat(split, "@")
 	elseif UhhhhhhChartRaw ~= "" and filename:lower():sub(-5, -1) == ".json" then
 		source = UhhhhhhChartRaw .. EnsureUrlEncode(filename)
+	elseif UhhhhhhChartRaw ~= "" and UhhhhhhChartMedia[filename:lower()] then
+		source = UhhhhhhChartRaw .. EnsureUrlEncode(UhhhhhhChartMedia[filename:lower()])
 	end
 	if source:sub(1, 7) == "MARKET/" then
 		source = UhhhhhhStoreRaw .. EnsureUrlEncode(source:sub(8))
