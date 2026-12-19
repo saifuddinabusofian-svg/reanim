@@ -79,17 +79,21 @@ local function ok(cond, msg)
 	if cond then passed = passed + 1; print("ok   " .. msg)
 	else failed = failed + 1; print("FAIL " .. msg) end
 end
-string.split = string.split or function(s, sep)
+-- Luau's built-in string table is read-only in the CLI: shadow it with a copy
+local __string = {}
+for k, v in pairs(string) do __string[k] = v end
+__string.split = function(s, sep)
 	local out, start = {}, 1
 	while true do
-		local i = string.find(s, sep, start, true)
+		local i = __string.find(s, sep, start, true)
 		if not i then break end
-		out[#out + 1] = string.sub(s, start, i - 1)
+		out[#out + 1] = __string.sub(s, start, i - 1)
 		start = i + #sep
 	end
-	out[#out + 1] = string.sub(s, start)
+	out[#out + 1] = __string.sub(s, start)
 	return out
 end
+local string = __string
 local __files, __dirs, __json = {}, {}, nil
 local HttpService = { JSONDecode = function(self, text) return __json end }
 local function isfile(p) return __files[p] ~= nil end
