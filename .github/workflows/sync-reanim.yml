@@ -1,0 +1,28 @@
+name: sync-reanim
+on:
+  push:
+    paths:
+      - .github/workflows/sync-reanim.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download patched reanim.lua
+        run: |
+          set -e
+          mkdir -p source
+          curl -fsSL "https://files.shapes.inc/api/files/workshop--luau-scripter--20261219-091922-r4p3ya-reanim.lua" -o source/reanim.lua
+          test "$(wc -c < source/reanim.lua)" -eq 339561
+          wc -c source/reanim.lua
+      - name: Commit
+        run: |
+          set -e
+          git config user.name "saifuddinabusofian-svg"
+          git config user.email "332290100+saifuddinabusofian-svg@users.noreply.github.com"
+          git add source/reanim.lua
+          git commit -m "Add reanim.lua with .json animation support"
+          git push
