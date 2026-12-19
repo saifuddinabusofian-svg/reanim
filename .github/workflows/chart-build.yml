@@ -1,0 +1,71 @@
+name: chart-build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/patch_reanim.py
+      - .github/patch_module.py
+      - .github/make_test.py
+      - .github/workflows/chart-build.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Patch reanim.lua
+        run: python3 .github/patch_reanim.py
+
+      - name: Fetch charts and module
+        run: |
+          mkdir -p content modules .build
+          curl -fsSL -o content/huggy_music.json "https://media.shapes.inc/uploads/chat/ab6a11d67af4d2d0/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/huggy_music.json"
+          curl -fsSL -o content/mathismath.json "https://media.shapes.inc/uploads/chat/00d5dfbc6d0a69e4/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/mathismath.json"
+          curl -fsSL -o content/im-ballin-bro.json "https://media.shapes.inc/uploads/chat/6b62ab78d4a81066/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/im-ballin-bro.json"
+          curl -fsSL -o content/im-boxing-match-man.json "https://media.shapes.inc/uploads/chat/8afbe9a75fed4cfa/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/im-boxing-match-man.json"
+          curl -fsSL -o .build/silly_billy.lua "https://media.shapes.inc/uploads/chat/71d4d9590aa22e1b/workshop/115627d7-8ac4-498a-b248-3c2c1d36ee60/silly_billy.lua"
+          ls -la content .build
+
+      - name: Patch silly_billy module
+        run: python3 .github/patch_module.py .build/silly_billy.lua modules/silly_billy.lua
+
+      - name: Install Luau 0.751
+        run: |
+          curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip -d luau-bin
+          chmod -R +x luau-bin || true
+          ls -la luau-bin
+
+      - name: Compile check reanim.lua
+        run: |
+          if [ -x ./luau-bin/luau-compile ]; then
+            ./luau-bin/luau-compile --null source/reanim.lua
+          else
+            ./luau-bin/luau-analyze source/reanim.lua > analyze.log 2>&1 || true
+            if grep -q "SyntaxError" analyze.log; then cat analyze.log; exit 1; fi
+            echo "luau-analyze: no SyntaxError"
+          fi
+
+      - name: Run chart tests
+        run: |
+          python3 .github/make_test.py
+          ./luau-bin/luau .build/test_chart.lua
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/reanim.lua content modules .github
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "build: AnimLib.Chart built-in chart support + charts + patched module"
+            git push
+          fi
