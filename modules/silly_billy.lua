@@ -39,6 +39,9 @@ local SONGS = {
 	{ label = "ballin",              file = "Im-ballin-bro.mp3",       chart = "im-ballin-bro.json" },
 	{ label = "boxing match",        file = "Im-boxing-match-man.mp3", chart = "im-boxing-match-man.json" },
 	{ label = "obliterated", file = "obliterated.mp3", chart = "obliterated-chart-erect.json" },
+	{ label = "ruckus", file = "ruckus.mp3", chart = "ruckus-hard.json" },
+	{ label = "sporting", file = "sporting.mp3", chart = "sporting-hard.json" },
+	{ label = "target practice", file = "target-practice.mp3", chart = "target-practice-hard.json" },
 }
 local currentSong = 1
 
