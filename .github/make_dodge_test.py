@@ -41,12 +41,13 @@ if i < 0 or j < 0:
     sys.exit("anchor: UhhhhhhChart block not found")
 chart_code = reanim_src[i + len("-- >>> UhhhhhhChart >>>"):j].strip("\n")
 
+m_assets_block = mod_src[mod_src.find("m.Assets = {"):mod_src.find("m.Config = function")]
 checks = [
     ("module: dodge anim added to allAnims", "animReanim.down,\n\t\tanimDodge," in mod_src),
     ("module: dodge holds skip chart notes", "if not (locked and lockedAnim == animDodge) then" in mod_src),
     ("module: botStart builds dodge times", "botDodges = buildDodgeTimes(song, notes, events)" in mod_src),
     ("module: dodge anim loaded from DODGE_ANIMS", "for _, f in ipairs(DODGE_ANIMS) do" in mod_src),
-    ("module: dodge anim not in m.Assets", "table.insert(m.Assets, ASSETS.dodge)" not in mod_src and mod_src.count("ASSETS.dodge") == 1),
+    ("module: dodge anim not in m.Assets", "ASSETS.dodge" not in m_assets_block and "dodge" not in m_assets_block.lower()),
     ("module: bot play only, no dodge key bind", mod_src.count("BindAction(") == 1),
     ("reanim: chart events kept", "chart.events" in reanim_src),
 ]
@@ -235,7 +236,7 @@ ok(l[1] == "state:idle" and botDodgeIndex == 3, "dodge 2 ends")
 l = botTick(1500)
 ok(#l == 1 and l[1] == "state:up", "note after both dodges plays (up)")
 
--- no dodge list (before botStart) and empty list
+-- empty dodge list and nil list
 resetRun({ { time = 100, col = 0, sustain = 0 }, { time = 200, col = 1, sustain = 0 } }, {}, 400, true)
 l = botTick(100)
 ok(#l == 1 and l[1] == "state:left", "empty dodge list: note plays")
@@ -251,7 +252,7 @@ print(string.format("dodge tests: %d passed, %d failed", passed, failed))
 if failed > 0 then error("dodge tests failed") end
 """
 
-out = [HEAD, "\n", checks_lua, "\n", chart_code, "\n", TESTS_HEAD, "\n", BOT_HEAD, block_code, BOT_TAIL]
+out = [HEAD, "\n", checks_lua, "\n", assets_code, "\n", dodge_code, "\n", chart_code, "\n", TESTS_HEAD, "\n", BOT_HEAD, block_code, BOT_TAIL]
 
 Path(".build").mkdir(exist_ok=True)
 Path(".build/test_dodge.lua").write_text("\n".join(out), encoding="utf-8")
