@@ -7,7 +7,6 @@ on:
       - .github/patch_reanim.py
       - .github/patch_media.py
       - .github/patch_module.py
-      - .github/patch_dodge.py
       - .github/make_test.py
       - .github/probe_dodge.py
       - .github/workflows/chart-build.yml
@@ -29,9 +28,6 @@ jobs:
       - name: Patch reanim.lua (songs from repo content)
         run: python3 .github/patch_media.py
 
-      - name: Patch reanim.lua (dodge notes in charts)
-        run: python3 .github/patch_dodge.py
-
       - name: Fetch charts and module
         run: |
           mkdir -p content modules .build
@@ -47,9 +43,6 @@ jobs:
 
       - name: Patch silly_billy module
         run: python3 .github/patch_module.py .build/silly_billy.lua modules/silly_billy.lua
-
-      - name: Patch silly_billy module (dodge anim for Bot Play)
-        run: python3 .github/patch_dodge_module.py .build/silly_billy.lua modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
