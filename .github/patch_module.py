@@ -22,6 +22,25 @@ for old, new in renames.items():
     else:
         print("WARN chart name not found: " + old)
 
+# 1b. fix the stale comment left by the previous patched module
+old_comment = (
+    "-- Charts are NOT in m.Assets: reanim.lua refuses to start a moveset unless every\n"
+    "-- m.Assets entry exists (AssetEnsure), so one missing chart would kill the whole\n"
+    "-- moveset. loadChart reads the .json itself from disk or CHART_BASE_URL below.\n"
+)
+new_comment = (
+    "-- Charts are in m.Assets: reanim.lua downloads .json charts from this repo's\n"
+    "-- content/ folder into UhhhhhhReanim/Content/Anims/ (AnimLib.Chart.Find), and\n"
+    "-- a missing .json no longer blocks AssetEnsure.\n"
+)
+if old_comment in src:
+    src = src.replace(old_comment, new_comment, 1)
+    print("comment: updated")
+elif new_comment in src:
+    print("comment: already updated")
+else:
+    print("WARN comment anchor not found")
+
 # 2. put the charts back into m.Assets (reanim.lua downloads .json from the chart repo
 #    and a missing .json no longer blocks AssetEnsure)
 if "table.insert(m.Assets, s.chart)" not in src:
