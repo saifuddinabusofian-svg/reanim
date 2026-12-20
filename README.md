@@ -30,7 +30,7 @@ All eight mp3s sit in `content/` and get pulled automatically; any mp3 already i
 
 ## Bot Play dodge
 
-`modules/silly_billy.lua` plays a dodge anim in Bot Play at each dodge time from the chart (`dodge` note kinds / events) or the ballin schedule. There are two dodge anims: `dodge.anim` (or `boy dodge.anim`) and `dodge_2.anim` (or `boy dodge_2.anim`). Each dodge time owns its roll: 50% plays `dodge_2.anim`, 50% plays `dodge.anim` (`DODGE_CHANCE = 0.5`). The chosen anim is held for its own track length; chart notes inside the hold are skipped. If one anim is missing the other is used for every dodge; if both are missing the dodge time is consumed and the chart keeps playing.
+`modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart (`dodge` note kinds / events) or the ballin schedule. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
 
 ## Files
 
