@@ -79,7 +79,7 @@ swap("bot update", """				if animAttack and attackKind(n.kind) then
 						botHoldUntil = n.time + n.sustain
 					end
 """, """				local atkAnim = animAttack
-				if boxSongActive() and animBoxAttack then atkAnim = animBoxAttack end
+				if animBoxAttack and boxSongActive() then atkAnim = animBoxAttack end
 				if atkAnim and attackKind(n.kind) then
 					-- punch notes play attack.anim once (box attack.anim while a
 					-- box song is on), looped while the note is held, instead

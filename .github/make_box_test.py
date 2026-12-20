@@ -70,7 +70,7 @@ checks = [
      "if boxSongActive() and animBox.idle then idleAnim = animBox.idle end" in mod),
     ("module: punch notes pick box attack on box songs, attack otherwise",
      "local atkAnim = animAttack" in mod
-     and "if boxSongActive() and animBoxAttack then atkAnim = animBoxAttack end" in mod
+     and "if animBoxAttack and boxSongActive() then atkAnim = animBoxAttack end" in mod
      and "forcePlay(atkAnim, true)" in mod),
     ("module: attack anim loops on a held punch note",
      "lockedAnim = atkAnim" in mod and "atkAnim.looped = true" in mod),
