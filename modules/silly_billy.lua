@@ -20,6 +20,14 @@ local ASSETS = {
 	down  = "boy down.anim",
 	dodge = "dodge.anim", -- Bot Play dodge anim
 	dodge2 = "dodge_2.anim", -- Bot Play second dodge anim (50% pick)
+	attack = "attack.anim", -- Bot Play attack anim (box songs' punch notes)
+	box = {
+		idle  = "idle box.anim",
+		up    = "box UP.anim",
+		down  = "box Down.anim",
+		left  = "box Left.anim",
+		right = "box Right.anim",
+	},
 
 	-- the 4 reanimated variants, one per direction
 	reanimated = {
@@ -33,6 +41,35 @@ local ASSETS = {
 -- dodge anim files: first one found in Anims/ wins per slot
 local DODGE_ANIMS = { ASSETS.dodge, "boy dodge.anim" }
 local DODGE_ANIMS_2 = { ASSETS.dodge2, "boy dodge 2.anim" }
+
+-- attack + box anims: files are matched loosely in Anims/ - case, spaces
+-- and underscores do not matter ("box UP.anim", "box_up.anim" and
+-- "boxup.anim" all hit the same slot)
+-- >>> SBBox >>>
+local BOX_ANIM_KEYS = {
+	attack = { attack = true, boyattack = true },
+	idle   = { idlebox = true, boxidle = true },
+	up     = { boxup = true },
+	down   = { boxdown = true },
+	left   = { boxleft = true },
+	right  = { boxright = true },
+}
+local BOX_ANIM_FILES = {
+	attack = { ASSETS.attack, "boy attack.anim" },
+	idle   = { ASSETS.box.idle, "box idle.anim" },
+	up     = { ASSETS.box.up },
+	down   = { ASSETS.box.down },
+	left   = { ASSETS.box.left },
+	right  = { ASSETS.box.right },
+}
+-- songs whose directional + idle anims come from the box set instead of
+-- the boy / reanimated anims (chart names, lowercase, no .json)
+local BOX_SONGS = {
+	["im-boxing-match-man"] = true,
+	["im-ballin-bro"] = true,
+	["sporting-hard-reanim"] = true,
+}
+-- <<< SBBox <<<
 
 -- song drop-down: display name -> file name + FNF chart json (file names stay out of the GUI)
 local SONGS = {
@@ -94,6 +131,8 @@ local ContextActionService = game:GetService("ContextActionService")
 local animIdle, animRight, animLeft, animUp, animDown
 local animDodge = nil
 local animDodge2 = nil
+local animAttack = nil
+local animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 local animReanim = {}
 
 -- ── SOUNDS ───────────────────────────────────────────────────────────────
@@ -148,7 +187,19 @@ local function setOnly(anim, oneShot)
 	end
 end
 
+-- the box set is used only while one of the BOX_SONGS is selected
+local function boxSongActive()
+	local song = SONGS[currentSong]
+	if not song then return false end
+	local key = tostring(song.chart or ""):lower():gsub("%.json$", "")
+	return BOX_SONGS[key] == true
+end
+
 local function normalAnim(dir)
+	if boxSongActive() then
+		local b = animBox[dir]
+		if b then return b end
+	end
 	if dir == "right" then return animRight
 	elseif dir == "left"  then return animLeft
 	elseif dir == "up"    then return animUp
@@ -158,7 +209,12 @@ local function normalAnim(dir)
 end
 
 -- FNF-style either/or: roll against CHANCE_REANIMATED, fall back to boy
+-- (box songs use the box set directly - there is no reanimated box anim)
 local function pickAnim(dir)
+	if boxSongActive() then
+		local b = animBox[dir]
+		if b then return b end
+	end
 	local variant = animReanim[dir]
 	if variant and CHANCE_REANIMATED > 0 and math.random() < CHANCE_REANIMATED then
 		return variant
@@ -176,7 +232,9 @@ local function setState(newState)
 	if locked then return end
 	if newState == "idle" then
 		state = "idle"
-		setOnly(animIdle, false)
+		local idleAnim = animIdle
+		if boxSongActive() and animBox.idle then idleAnim = animBox.idle end
+		setOnly(idleAnim, false)
 		waitingIdle = false
 		idleTimer   = 0
 	elseif newState == "right" or newState == "left"
@@ -317,6 +375,17 @@ local function pickDodgeAnim()
 end
 -- <<< SBDodge <<<
 
+-- >>> SBAttack >>>
+-- box songs' punch notes (chart kinds: "Blue Serious Punch",
+-- "Orange Normal Punch", "Kill Blue", "Fake Kill Blue", ...): Bot Play
+-- plays attack.anim instead of the direction pose
+local function attackKind(k)
+	local s = tostring(k or ""):lower()
+	if s == "" then return false end
+	return s:find("punch", 1, true) ~= nil or s:find("kill", 1, true) ~= nil
+end
+-- <<< SBAttack <<<
+
 local function playMusic(fileName)
 	if not fileName or fileName == "" then return false end
 	local ok, err = pcall(function()
@@ -400,6 +469,15 @@ local function botStart()
 		else
 			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")"
 			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")")
+		end
+	end
+	if boxSongActive() then
+		local haveBox = animBox.idle or animBox.up or animBox.down or animBox.left or animBox.right
+		if haveBox then
+			info = tostring(info) .. " + box anims"
+		else
+			info = tostring(info) .. " (box anims missing: " .. ASSETS.box.idle .. " / box UP/Down/Left/Right)"
+			warn("[SillyBilly] box anims not found (" .. ASSETS.box.idle .. " / box UP.anim / box Down.anim / box Left.anim / box Right.anim)")
 		end
 	end
 	playMusic(song.file)
@@ -537,11 +615,49 @@ m.Init = function(figure)
 		end
 	end
 
+	-- attack + box anims: optional, a missing file only warns
+	local function findBoxAnim(slotName)
+		local keys = BOX_ANIM_KEYS[slotName] or {}
+		if type(isfile) == "function" then
+			for _, n in ipairs(BOX_ANIM_FILES[slotName] or {}) do
+				local sOk, exists = pcall(isfile, "UhhhhhhReanim/Content/Anims/" .. n)
+				if sOk and exists then
+					local a = load(n, false)
+					if a and a.track then return a end
+				end
+			end
+		end
+		if type(listfiles) == "function" then
+			local lOk, items = pcall(listfiles, "UhhhhhhReanim/Content/Anims")
+			if lOk and type(items) == "table" then
+				for _, item in ipairs(items) do
+					local itemPath = tostring(item)
+					local name = itemPath:match("([^/]+)$")
+					if name and name:lower():sub(-5, -1) == ".anim" then
+						local key = name:lower():gsub("%.anim$", ""):gsub("[^%w]", "")
+						if keys[key] then
+							local a = load(name, false)
+							if a and a.track then return a end
+						end
+					end
+				end
+			end
+		end
+		return nil
+	end
+	animAttack = findBoxAnim("attack")
+	animBox.idle  = findBoxAnim("idle")
+	animBox.up    = findBoxAnim("up")
+	animBox.down  = findBoxAnim("down")
+	animBox.left  = findBoxAnim("left")
+	animBox.right = findBoxAnim("right")
+
 	allAnims = {}
 	for _, a in ipairs({
 		animIdle, animRight, animLeft, animUp, animDown,
 		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
 		animDodge, animDodge2,
+		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right,
 	}) do
 		if a then table.insert(allAnims, a) end
 	end
@@ -734,7 +850,11 @@ m.Init = function(figure)
 	end)
 
 	-- drop-down list, built lazily so it sits above the other GUI bits
+	-- ScrollingFrame: the height is capped on short screens (iPhone SE) and
+	-- the rest of the songs are reached by scrolling
 	local listFrame = nil
+	local LIST_ROW_H = 30
+	local LIST_MAX_ROWS = 6
 	local function closeList()
 		if listFrame then listFrame:Destroy(); listFrame = nil end
 	end
@@ -743,6 +863,7 @@ m.Init = function(figure)
 		if i == currentSong then return end
 		currentSong = i
 		songBox.Text = SONGS[i].label
+		if not botPlay then setState("idle") end
 		if botPlay then
 			local ok, notes, info = pcall(botStart)
 			if not ok then notes, info = nil, "chart error: " .. tostring(notes) end
@@ -759,20 +880,44 @@ m.Init = function(figure)
 	end
 	local function openList()
 		if listFrame then closeList() return end
-		local listH = 30 * #SONGS
-		local belowY = songBox.AbsolutePosition.Y + songBox.AbsoluteSize.Y + 4
+		local contentH = LIST_ROW_H * #SONGS
+		local boxX, boxY = songBox.AbsolutePosition.X, songBox.AbsolutePosition.Y
+		local boxW, boxH = songBox.AbsoluteSize.X, songBox.AbsoluteSize.Y
+		local viewW = (guiRef and guiRef.AbsoluteSize.X) or 0
 		local viewH = (guiRef and guiRef.AbsoluteSize.Y) or 0
-		local listY = belowY
-		if viewH > 0 and belowY + listH > viewH then
-			listY = songBox.AbsolutePosition.Y - listH - 4
+		local listW = boxW
+		if viewW > 0 then
+			listW = math.min(boxW, viewW - 8)
+			boxX = math.clamp(boxX, 4, math.max(4, viewW - listW - 4))
 		end
-		listFrame = Instance.new("Frame")
-		listFrame.Size                  = UDim2.new(0, songBox.AbsoluteSize.X, 0, listH)
-		listFrame.Position              = UDim2.new(0, songBox.AbsolutePosition.X, 0, listY)
-		listFrame.BackgroundColor3      = Color3.fromRGB(25, 25, 25)
-		listFrame.BorderSizePixel       = 0
-		listFrame.ZIndex               = 20
-		listFrame.Parent                = sg
+		local maxH = math.min(contentH, LIST_ROW_H * LIST_MAX_ROWS)
+		local spaceAbove = boxY - 4
+		local spaceBelow = (viewH > 0 and (viewH - (boxY + boxH) - 4)) or 0
+		local openAbove = true
+		if viewH > 0 and spaceAbove < maxH and spaceBelow > spaceAbove then openAbove = false end
+		local avail = openAbove and spaceAbove or spaceBelow
+		if viewH > 0 and avail < maxH then
+			maxH = math.max(LIST_ROW_H, math.min(maxH, avail))
+		end
+		local listY = openAbove and math.max(4, boxY - maxH - 4) or (boxY + boxH + 4)
+		if viewH > 0 then listY = math.clamp(listY, 4, math.max(4, viewH - maxH - 4)) end
+		local frame = Instance.new("ScrollingFrame")
+		frame.Name                  = "SongList"
+		frame.Size                  = UDim2.new(0, listW, 0, maxH)
+		frame.Position              = UDim2.new(0, boxX, 0, listY)
+		frame.BackgroundColor3      = Color3.fromRGB(25, 25, 25)
+		frame.BorderSizePixel       = 0
+		frame.ZIndex                = 20
+		frame.CanvasSize            = UDim2.new(0, 0, 0, contentH)
+		frame.CanvasPosition        = Vector2.new(0, 0)
+		frame.ScrollingDirection    = Enum.ScrollingDirection.Y
+		frame.ScrollingEnabled      = true
+		frame.ScrollBarThickness    = 4
+		frame.ScrollBarImageColor3  = Color3.fromRGB(150, 150, 150)
+		frame.ElasticBehavior       = Enum.ElasticBehavior.Never
+		listFrame = frame
+		listFrame.Parent            = sg
+
 		local lCorner = Instance.new("UICorner")
 		lCorner.CornerRadius = UDim.new(0, 4)
 		lCorner.Parent       = listFrame
@@ -781,11 +926,18 @@ m.Init = function(figure)
 		lStroke.Transparency = 0.6
 		lStroke.Thickness    = 1
 		lStroke.Parent       = listFrame
+		local lPad = Instance.new("UIPadding")
+		lPad.PaddingRight = UDim.new(0, 6)
+		lPad.Parent       = listFrame
+		local lLayout = Instance.new("UIListLayout")
+		lLayout.FillDirection = Enum.FillDirection.Vertical
+		lLayout.SortOrder     = Enum.SortOrder.LayoutOrder
+		lLayout.Parent        = listFrame
 
 		for i, s in ipairs(SONGS) do
 			local row = Instance.new("TextButton")
-			row.Size                   = UDim2.new(1, 0, 0, 30)
-			row.Position               = UDim2.new(0, 0, 0, (i - 1) * 30)
+			row.Size                   = UDim2.new(1, 0, 0, LIST_ROW_H)
+			row.LayoutOrder            = i
 			row.BackgroundColor3       = (i == currentSong) and Color3.fromRGB(60, 60, 60) or Color3.fromRGB(25, 25, 25)
 			row.BorderSizePixel        = 0
 			row.Text                   = s.label
@@ -800,6 +952,12 @@ m.Init = function(figure)
 			rPad.PaddingLeft = UDim.new(0, 8)
 			rPad.Parent      = row
 			row.MouseButton1Click:Connect(function() selectSong(i) end)
+		end
+
+		-- keep the selected song in view when the list opens
+		local visibleRows = math.max(1, math.floor(maxH / LIST_ROW_H))
+		if currentSong > visibleRows then
+			listFrame.CanvasPosition = Vector2.new(0, (currentSong - 1) * LIST_ROW_H)
 		end
 	end
 	songBox.MouseButton1Click:Connect(openList)
@@ -897,15 +1055,28 @@ m.Update = function(dt, figure)
 			local n = botNotes[botIndex]
 			botIndex = botIndex + 1
 			if not (locked and (lockedAnim == animDodge or lockedAnim == animDodge2)) then
-				local dir = NOTE_DIRS[n.col + 1]
-				if dir then
+				if animAttack and attackKind(n.kind) then
+					-- box songs: punch notes play attack.anim once (looped while
+					-- the note is held) instead of the direction pose
 					if locked then botRelease() end
-					setState(dir)
+					forcePlay(animAttack, true)
 					if n.sustain > 0 then
 						locked = true
-						lockedAnim = pressAnim
-						if lockedAnim then lockedAnim.looped = true end
+						lockedAnim = animAttack
+						animAttack.looped = true
 						botHoldUntil = n.time + n.sustain
+					end
+				else
+					local dir = NOTE_DIRS[n.col + 1]
+					if dir then
+						if locked then botRelease() end
+						setState(dir)
+						if n.sustain > 0 then
+							locked = true
+							lockedAnim = pressAnim
+							if lockedAnim then lockedAnim.looped = true end
+							botHoldUntil = n.time + n.sustain
+						end
 					end
 				end
 			end
@@ -940,6 +1111,8 @@ m.Destroy = function(figure)
 
 	animIdle = nil; animRight = nil; animLeft = nil; animUp = nil; animDown = nil
 	animDodge = nil; animDodge2 = nil
+	animAttack = nil
+	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 	animReanim = {}
 
 	state = "none"; waitingIdle = false; idleTimer = 0
