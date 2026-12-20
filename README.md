@@ -28,6 +28,10 @@ The silly_billy songs download from this repo's `content/` folder into `UhhhhhhR
 
 All eight mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
 
+## Bot Play dodge
+
+`modules/silly_billy.lua` fires `dodge.anim` (or `boy dodge.anim`) in Bot Play at each dodge time from the chart (`dodge` note kinds / events) or the ballin schedule. Each dodge time plays the dodge with a 50% chance (`DODGE_CHANCE = 0.5`); a missed roll uses up that dodge time and the chart notes keep playing.
+
 ## Files
 
 - `content/` - the eight FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`) and the eight mp3s
