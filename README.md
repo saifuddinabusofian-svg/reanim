@@ -8,7 +8,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/saifuddinabusofian-sv
 
 ## Built-in FNF chart support (`AnimLib.Chart`)
 
-- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes).
+- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes; `chart.events` = event names/times; `chart.marks` = opponent-side typed notes `{time, col, kind}`).
 - Flat Psych charts: `notes.normal` / `notes.hard` / ... arrays of `{t, d, l, k}` where `d` 0-3 is the player side and 4-7 the opponent side. Legacy section charts (`song.notes[].sectionNotes` with `mustHitSection`) are also read.
 - `AnimLib.Chart.Find(name, difficulty)` looks in `UhhhhhhReanim/Content/Anims/`, `.../Unknown/`, `.../Content/` (case-insensitive, normalized name match).
 - `.json` entries in a moveset's `m.Assets` download from this repo's `content/` folder into `UhhhhhhReanim/Content/Anims/`, and a missing `.json` no longer blocks `AssetEnsure`.
@@ -30,7 +30,7 @@ All eight mp3s sit in `content/` and get pulled automatically; any mp3 already i
 
 ## Bot Play dodge
 
-`modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart (`dodge` note kinds / events) or the ballin schedule. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
+`modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart: a note/event whose kind contains `dodge`, or an opponent-side typed note (`d` 4-7 with kind `left`/`right` - that is how `im-ballin-bro.json` marks its dodge cues: 79 marks, 77 unique times, 23.38 s to 26.79 s). `AnimLib.Chart` keeps those in `chart.marks`; plain `normal` opponent kinds are ignored. When a chart has none, the ballin schedule is the fallback. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
 
 ## Files
 

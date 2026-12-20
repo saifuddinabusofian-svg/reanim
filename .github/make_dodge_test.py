@@ -40,6 +40,10 @@ checks = [
     ("module: dodge anims stay out of m.Assets", "dodge" not in m_assets.lower()),
     ("module: bot play only", mod.count("BindAction(") == 1),
     ("reanim: chart events kept", "chart.events" in reanim),
+    ("reanim: chart marks kept", "chart.marks" in reanim),
+    ("module: no loadDhart typo", "loadDhart" not in mod),
+    ("module: bot start reads chart events + marks", "loadChart(song)" in mod and "events, marks = loadChart(song)" in mod),
+    ("module: dodge times get marks", "buildDodgeTimes(song, notes, events, marks)" in mod),
 ]
 
 heads = []
@@ -93,9 +97,38 @@ ok(#d == 1 and d[1] == 500, "chart dodge event")
 d = buildDodgeTimes({ chart = "huggy_music.json" }, {}, {})
 ok(#d == 0, "no dodge markers: no dodges")
 
--- chart events come through AnimLib.Chart
-local chart = AnimLib.Chart.FromTable({ notes = { normal = { { t = 0, d = 0 } } }, events = { { t = 500, e = "Dodge" } } }, "normal")
+-- opponent-side typed marks (ballin dodge cues: d 4-7 with kind left/right)
+d = buildDodgeTimes({ chart = "im-ballin-bro.json" }, {}, {}, {
+	{ time = 233750, col = 2, kind = "left" },
+	{ time = 233843.75, col = 0, kind = "right" },
+	{ time = 233937.5, col = 3, kind = "normal" },
+	{ time = 234031.25, col = 1, kind = "" },
+})
+ok(#d == 2 and d[1] == 233750 and d[2] == 233843.75, "marks: left/right kinds are dodge cues, normal/empty ignored")
+d = buildDodgeTimes({ chart = "mathismath.json" }, {}, {}, { { time = 10, col = 0, kind = "normal" }, { time = 20, col = 1, kind = "normal" } })
+ok(#d == 0, "marks: all-normal opponent marks give no dodges")
+d = buildDodgeTimes({ chart = "huggy_music.json" }, {}, {}, { { time = 258031.25, col = 2, kind = "left" }, { time = 258031.25, col = 0, kind = "right" } })
+ok(#d == 1 and d[1] == 258031.25, "marks: same timestamp fires one dodge")
+d = buildDodgeTimes({ chart = "huggy_music.json" }, {}, {}, { { time = 500, col = 0, kind = "dodge_cue" }, { time = 900, col = 1, kind = "sawKB" } })
+ok(#d == 1 and d[1] == 500, "marks: dodge word accepted, other kinds ignored")
+d = buildDodgeTimes({ chart = "im-ballin-bro.json" }, {}, {}, {})
+ok(#d == 15, "ballin without marks still uses schedule")
+
+-- chart events and opponent-side marks come through AnimLib.Chart
+local chart = AnimLib.Chart.FromTable({ notes = { normal = {
+	{ t = 0, d = 0 },
+	{ t = 100, d = 5, k = "left" },
+	{ t = 200, d = 6, k = "right" },
+	{ t = 300, d = 4, k = "normal" },
+	{ t = 400, d = 1, k = "Dodge" },
+} }, events = { { t = 500, e = "Dodge" } } }, "normal")
 ok(chart ~= nil and type(chart.events) == "table" and #chart.events == 1 and chart.events[1].name == "Dodge", "chart keeps events")
+ok(chart ~= nil and type(chart.marks) == "table" and #chart.marks == 2, "chart keeps opponent-side typed marks")
+if chart and chart.marks then
+	ok(chart.marks[1].time == 100 and chart.marks[1].col == 1 and chart.marks[1].kind == "left", "mark 1: time/col/kind")
+	ok(chart.marks[2].time == 200 and chart.marks[2].col == 2 and chart.marks[2].kind == "right", "mark 2: time/col/kind")
+end
+ok(chart ~= nil and #chart.notes == 2, "player notes unchanged by marks")
 """)
 heads.append(r"""
 local botNotes, botIndex, botDodges, botDodgeIndex, nowMs
