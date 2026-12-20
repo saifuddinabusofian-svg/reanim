@@ -16,6 +16,7 @@ on:
       - .github/make_newsong_test.py
       - .github/make_reanim_dodge_test.py
       - .github/patch_box.py
+      - .github/patch_boxattack.py
       - .github/make_box_test.py
       - .github/workflows/chart-build.yml
 
@@ -64,9 +65,13 @@ jobs:
       - name: Patch box anims, attack anim + scrolling drop-down
         run: python3 .github/patch_box.py
 
+      - name: Patch box attack anim (box songs)
+        run: python3 .github/patch_boxattack.py
+
       - name: Verify song wiring
         run: |
-          grep -n "obliterated\|ruckus\|sporting\|target-practice\|glitcher\|attack.anim\|box UP.anim\|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
+          grep -nE "obliterated|ruckus|sporting|target-practice|glitcher|attack.anim|box UP.anim|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
+          grep -n "animBoxAttack" modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
