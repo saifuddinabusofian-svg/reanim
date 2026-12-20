@@ -44,23 +44,96 @@ swap("bot state",
      'local botStatusLabel   = nil\nlocal botStatusClearAt = 0\n\n-- dodge (Bot Play only): times come from dodge notes/events in the chart, or\n-- from DODGE_SCHEDULES for songs whose dodge lives in the song script\nlocal botDodges     = nil\nlocal botDodgeIndex = 1\nlocal dodgeHoldMs   = 400\nlocal dodgeHoldMs2  = 400\n')
 
 # 4. loadChart also hands back chart events
+# 4. loadChart also hands back chart events + opponent-side typed notes (dodge marks)
 swap("loadchart events",
      '\t\tif chart then return chart.notes, info end\n',
-     '\t\tif chart then return chart.notes, info, chart.events end\n')
+     '\t\tif chart then return chart.notes, info, chart.events, chart.marks end\n')
 
 DODGE_BLOCK = """-- \u2500\u2500 DODGE (Bot Play only) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n-- Songs whose dodge mechanic lives in the song script instead of a chart\n-- field: chart name (lowercase, no .json) -> dodge times in ms.\n-- ballin: the 15 SPACE dodge steps from the original Ballin song script\n-- (steps 200..3626), converted to ms with the song's BPM changes\n-- (150 -> 300 -> 160 -> 300 bpm).\n-- >>> SBDodge >>>\nlocal DODGE_CHANCE = 0.5 -- chance a dodge plays dodge_2.anim instead of dodge.anim\nlocal DODGE_SCHEDULES = {\n\t[\"im-ballin-bro\"] = {\n\t\t20000, 20600, 21200, 22100, 27800, 28500, 79300, 85600,\n\t\t187625, 191281.25, 192312.5, 200656.25, 221000, 236843.75, 251937.5,\n\t},\n}\n\nlocal function chartDodgeKey(song)\n\treturn (tostring((song and song.chart) or \"\"):lower():gsub(\"%.json$\", \"\"))\nend\n\nlocal function buildDodgeTimes(song, notes, events)\n\tlocal times = {}\n\tfor _, n in ipairs(notes or {}) do\n\t\tif type(n) == \"table\" and tostring(n.kind or \"\"):lower():find(\"dodge\", 1, true) then\n\t\t\ttable.insert(times, n.time)\n\t\tend\n\tend\n\tfor _, ev in ipairs(events or {}) do\n\t\tif type(ev) == \"table\" and tostring(ev.name or \"\"):lower():find(\"dodge\", 1, true) then\n\t\t\ttable.insert(times, ev.time)\n\t\tend\n\tend\n\tif #times == 0 then\n\t\tlocal sched = DODGE_SCHEDULES[chartDodgeKey(song)]\n\t\tif sched then\n\t\t\tfor _, t in ipairs(sched) do table.insert(times, t) end\n\t\tend\n\tend\n\ttable.sort(times, function(a, b) return a < b end)\n\treturn times\nend\n\n-- at each dodge time: dodge.anim plays, with a 50% roll of dodge_2.anim instead\n-- returns the anim to play and its hold length (ms)\nlocal function pickDodgeAnim()\n\tif animDodge and animDodge2 then\n\t\tif math.random() < DODGE_CHANCE then return animDodge2, dodgeHoldMs2 end\n\t\treturn animDodge, dodgeHoldMs\n\tend\n\tif animDodge then return animDodge, dodgeHoldMs end\n\tif animDodge2 then return animDodge2, dodgeHoldMs2 end\n\treturn nil, 0\nend\n-- <<< SBDodge <<<\n\n"""
 swap("dodge block",
      'local function playMusic(fileName)\n',
      DODGE_BLOCK + 'local function playMusic(fileName)\n')
 
+# 5b. buildDodgeTimes also takes opponent-side typed marks (chart dodge cues: left/right kinds)
+OLD_BUILD = """local function buildDodgeTimes(song, notes, events)
+	local times = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and tostring(n.kind or ""):lower():find("dodge", 1, true) then
+			table.insert(times, n.time)
+		end
+	end
+	for _, ev in ipairs(events or {}) do
+		if type(ev) == "table" and tostring(ev.name or ""):lower():find("dodge", 1, true) then
+			table.insert(times, ev.time)
+		end
+	end
+	if #times == 0 then
+		local sched = DODGE_SCHEDULES[chartDodgeKey(song)]
+		if sched then
+			for _, t in ipairs(sched) do table.insert(times, t) end
+		end
+	end
+	table.sort(times, function(a, b) return a < b end)
+	return times
+end"""
+
+NEW_BUILD = """-- dodge cues: a note/event whose kind contains "dodge", or an opponent-side
+-- typed note: the ballin chart puts its dodge cues on the opponent side (d 4-7)
+-- with kind "left" / "right". plain "normal" opponent kinds are ignored.
+local function hasDodgeWord(k)
+	return tostring(k or ""):lower():find("dodge", 1, true) ~= nil
+end
+
+local function markIsDodge(k)
+	local s = tostring(k or ""):lower()
+	if s == "" or s == "normal" then return false end
+	return s == "left" or s == "right" or s:find("dodge", 1, true) ~= nil
+end
+
+local function buildDodgeTimes(song, notes, events, marks)
+	local times = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and hasDodgeWord(n.kind) then
+			table.insert(times, n.time)
+		end
+	end
+	for _, m in ipairs(marks or {}) do
+		if type(m) == "table" and markIsDodge(m.kind) then
+			table.insert(times, m.time)
+		end
+	end
+	for _, ev in ipairs(events or {}) do
+		if type(ev) == "table" and hasDodgeWord(ev.name) then
+			table.insert(times, ev.time)
+		end
+	end
+	if #times == 0 then
+		local sched = DODGE_SCHEDULES[chartDodgeKey(song)]
+		if sched then
+			for _, t in ipairs(sched) do table.insert(times, t) end
+		end
+	end
+	table.sort(times, function(a, b) return a < b end)
+	-- one dodge per timestamp (two marks can share a time)
+	local out = {}
+	for _, t in ipairs(times) do
+		if #out == 0 or out[#out] ~= t then out[#out + 1] = t end
+	end
+	return out
+end"""
+
+if src.count(OLD_BUILD) != 1:
+    sys.exit("dodge buildDodgeTimes anchor: found %d" % src.count(OLD_BUILD))
+src = src.replace(OLD_BUILD, NEW_BUILD, 1)
+
 # 6. botStart resets + gets events
 swap("botstart start",
      '\tbotNotes = nil\n\tbotIndex = 1\n\tbotHoldUntil = nil\n\tbotLastMs = 0\n\tbotRelease()\n\tlocal song = SONGS[currentSong]\n\tlocal notes, info = loadChart(song)\n',
-     '\tbotNotes = nil\n\tbotIndex = 1\n\tbotHoldUntil = nil\n\tbotLastMs = 0\n\tbotDodges = nil\n\tbotDodgeIndex = 1\n\tbotRelease()\n\tlocal song = SONGS[currentSong]\n\tlocal notes, info, events = loadDhart(song)\n')
+     '\tbotNotes = nil\n\tbotIndex = 1\n\tbotHoldUntil = nil\n\tbotLastMs = 0\n\tbotDodges = nil\n\tbotDodgeIndex = 1\n\tbotRelease()\n\tlocal song = SONGS[currentSong]\n\tlocal notes, info, events, marks = loadChart(song)\n')
 
 swap("botstart dodges",
      '\tbotNotes = notes\n\tplayMusic(song.file)\n\treturn notes, info\nend\n',
-     '\tbotNotes = notes\n\tbotDodges = buildDodgeTimes(song, notes, events)\n\tbotDodgeIndex = 1\n\tlocal dodgeCount = #botDodges\n\tif dodgeCount > 0 then\n\t\tif animDodge or animDodge2 then\n\t\t\tlocal which\n\t\t\tif animDodge and animDodge2 then\n\t\t\t\twhich = ASSETS.dodge .. \" / \" .. ASSETS.dodge2 .. \" 50/50\"\n\t\t\telseif animDodge then\n\t\t\t\twhich = ASSETS.dodge\n\t\t\telse\n\t\t\t\twhich = ASSETS.dodge2\n\t\t\tend\n\t\t\tinfo = tostring(info) .. \" + \" .. dodgeCount .. \" dodges (\" .. which .. \")\"\n\t\telse\n\t\t\tinfo = tostring(info) .. \" (dodge anim missing: \" .. ASSETS.dodge .. \" / \" .. ASSETS.dodge2 .. \")\"\n\t\t\twarn(\"[SillyBilly] dodge anim not found (\" .. ASSETS.dodge .. \" / \" .. ASSETS.dodge2 .. \")\")\n\t\tend\n\tend\n\tplayMusic(song.file)\n\treturn notes, info\nend\n')
+     '\tbotNotes = notes\n\tbotDodges = buildDodgeTimes(song, notes, events, marks)\n\tbotDodgeIndex = 1\n\tlocal dodgeCount = #botDodges\n\tif dodgeCount > 0 then\n\t\tif animDodge or animDodge2 then\n\t\t\tlocal which\n\t\t\tif animDodge and animDodge2 then\n\t\t\t\twhich = ASSETS.dodge .. " / " .. ASSETS.dodge2 .. " 50/50"\n\t\t\telseif animDodge then\n\t\t\t\twhich = ASSETS.dodge\n\t\t\telse\n\t\t\t\twhich = ASSETS.dodge2\n\t\t\tend\n\t\t\tinfo = tostring(info) .. " + " .. dodgeCount .. " dodges (" .. which .. ")"\n\t\telse\n\t\t\tinfo = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")"\n\t\t\twarn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")")\n\t\tend\n\tend\n\tplayMusic(song.file)\n\treturn notes, info\nend\n')
 
 # 7. bot play off clears dodge state
 swap("setbotplay off",
@@ -167,3 +240,4 @@ swap("destroy bot",
 out_path.parent.mkdir(parents=True, exist_ok=True)
 out_path.write_text(src, encoding="utf-8")
 print("wrote", out_path, len(src), "chars")
+
