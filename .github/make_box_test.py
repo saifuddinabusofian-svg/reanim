@@ -1,6 +1,9 @@
 import sys
 from pathlib import Path
 
+NL = chr(10)
+TAB = chr(9)
+
 mod = Path("modules/silly_billy.lua").read_text(encoding="utf-8")
 reanim = Path("source/reanim.lua").read_text(encoding="utf-8")
 
@@ -11,7 +14,7 @@ assert i >= 0 and j >= 0, "ASSETS block"
 assets = mod[i:j].rstrip()
 
 i = mod.find("local SONGS = {")
-j = mod.find("\n", mod.find("local CHANCE_REANIMATED", i))
+j = mod.find(NL, mod.find("local CHANCE_REANIMATED", i))
 assert i >= 0 and j >= 0, "SONGS block"
 songs = mod[i:j]
 
@@ -23,27 +26,28 @@ state_code = mod[i:j].rstrip()
 i = mod.find("-- >>> SBAttack >>>")
 j = mod.find("-- <<< SBAttack <<<")
 assert i >= 0 and j >= 0, "SBAttack block"
-attack_code = mod[i + len("-- >>> SBAttack >>>"):j].strip("\n")
+attack_code = mod[i + len("-- >>> SBAttack >>>"):j].strip(NL)
 
 i = mod.find("-- >>> SBDodge >>>")
 j = mod.find("-- <<< SBDodge <<<")
 assert i >= 0 and j >= 0, "SBDodge block"
-dodge_code = mod[i + len("-- >>> SBDodge >>>"):j].strip("\n")
+dodge_code = mod[i + len("-- >>> SBDodge >>>"):j].strip(NL)
 
 # the bot update block (same slice the dodge test uses)
 i = mod.find("-- dodge (Bot Play only): at each dodge time")
-i = mod.rfind("\n", 0, i) + 1
-end_anchor = "\tlocal now = os.clock()\n\tfor _, a in ipairs(allAnims) do"
+i = mod.rfind(NL, 0, i) + 1
+end_anchor = TAB + "local now = os.clock()" + NL + TAB + "for _, a in ipairs(allAnims) do"
 j = mod.find(end_anchor, i)
 assert i >= 0 and j >= 0, "dodge update block"
-block = mod[i:j].rstrip().split("\n")
+block = mod[i:j].rstrip().split(NL)
 assert block[-1].strip() == "end", "dodge block tail"
-block_code = "\n".join(ln[1:] if ln.startswith("\t") else ln for ln in block[:-1])
+block_code = NL.join(ln[1:] if ln.startswith(TAB) else ln for ln in block[:-1])
 
 m_assets = mod[mod.find("m.Assets = {"):mod.find("m.Config = function")]
 
 checks = [
-    ("module: attack anim in ASSETS", 'attack = "attack.anim"' in mod),
+    ("module: attack + box attack anims in ASSETS",
+     'attack = "attack.anim"' in mod and 'boxattack = "box attack.anim"' in mod),
     ("module: box UP/Down/Left/Right + idle box in ASSETS",
      'idle  = "idle box.anim"' in mod and 'up    = "box UP.anim"' in mod
      and 'down  = "box Down.anim"' in mod and 'left  = "box Left.anim"' in mod
@@ -55,20 +59,25 @@ checks = [
      "attack" not in m_assets.lower() and "box" not in m_assets.lower()),
     ("module: attack + box anims loaded in m.Init",
      'animAttack = findBoxAnim("attack")' in mod
+     and 'animBoxAttack = findBoxAnim("boxattack")' in mod
      and 'animBox.idle  = findBoxAnim("idle")' in mod
      and 'animBox.right = findBoxAnim("right")' in mod),
     ("module: attack + box anims in allAnims",
-     "animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right," in mod),
+     "animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack," in mod),
     ("module: box anims used by normalAnim + pickAnim",
      "local b = animBox[dir]" in mod and mod.count("local b = animBox[dir]") == 2),
     ("module: idle uses idle box in box songs",
      "if boxSongActive() and animBox.idle then idleAnim = animBox.idle end" in mod),
-    ("module: punch notes play attack anim in bot play",
-     "if animAttack and attackKind(n.kind) then" in mod and "forcePlay(animAttack, true)" in mod),
+    ("module: punch notes pick box attack on box songs, attack otherwise",
+     "local atkAnim = animAttack" in mod
+     and "if boxSongActive() and animBoxAttack then atkAnim = animBoxAttack end" in mod
+     and "forcePlay(atkAnim, true)" in mod),
     ("module: attack anim loops on a held punch note",
-     "lockedAnim = animAttack" in mod and "animAttack.looped = true" in mod),
+     "lockedAnim = atkAnim" in mod and "atkAnim.looped = true" in mod),
     ("module: destroy clears attack + box anims",
-     "animAttack = nil\n\tanimBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }" in mod),
+     """animAttack = nil
+	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
+	animBoxAttack = nil""" in mod),
     ("module: song change refreshes the idle pose",
      'if not botPlay then setState("idle") end' in mod),
     ("module: dropdown is a ScrollingFrame",
@@ -84,8 +93,8 @@ checks = [
 out = []
 out.append("""local passed, failed = 0, 0
 local function ok(cond, msg)
-\tif cond then passed = passed + 1; print("ok   " .. msg)
-\telse failed = failed + 1; print("FAIL " .. msg) end
+	if cond then passed = passed + 1; print("ok   " .. msg)
+	else failed = failed + 1; print("FAIL " .. msg) end
 end
 local __roll = 0.75
 local __math = {}
@@ -95,9 +104,9 @@ local math = __math
 local AnimLib = {}
 """)
 for name, val in checks:
-    out.append('ok(%s, %s)\n' % ("true" if val else "false", '"' + name.replace('\\', '\\\\').replace('"', '\\"') + '"'))
+    out.append('ok(%s, "%s")' % ("true" if val else "false", name) + NL)
 
-out.append(assets + "\n" + songs + "\n")
+out.append(assets + NL + songs + NL)
 
 # ---- part 1: boxSongActive / pickAnim / normalAnim / setState ---------------
 out.append("""
@@ -117,32 +126,32 @@ local animLeft = { name = "BoyLeft", weight = 0 }
 local animUp = { name = "BoyUp", weight = 0 }
 local animDown = { name = "BoyDown", weight = 0 }
 local animReanim = {
-\tright = { name = "ReRight", weight = 0 },
-\tleft  = { name = "ReLeft", weight = 0 },
-\tup    = { name = "ReUp", weight = 0 },
-\tdown  = { name = "ReDown", weight = 0 },
+	right = { name = "ReRight", weight = 0 },
+	left  = { name = "ReLeft", weight = 0 },
+	up    = { name = "ReUp", weight = 0 },
+	down  = { name = "ReDown", weight = 0 },
 }
 local animBox = {
-\tidle  = { name = "BoxIdle", weight = 0 },
-\tup    = { name = "BoxUp", weight = 0 },
-\tdown  = { name = "BoxDown", weight = 0 },
-\tleft  = { name = "BoxLeft", weight = 0 },
-\tright = { name = "BoxRight", weight = 0 },
+	idle  = { name = "BoxIdle", weight = 0 },
+	up    = { name = "BoxUp", weight = 0 },
+	down  = { name = "BoxDown", weight = 0 },
+	left  = { name = "BoxLeft", weight = 0 },
+	right = { name = "BoxRight", weight = 0 },
 }
 """)
-out.append(state_code + "\n")
+out.append(state_code + NL)
 out.append("""
 for _, a in ipairs({ animIdle, animRight, animLeft, animUp, animDown,
-\tanimReanim.right, animReanim.left, animReanim.up, animReanim.down,
-\tanimBox.idle, animBox.up, animBox.down, animBox.left, animBox.right }) do
-\ttable.insert(allAnims, a)
+	animReanim.right, animReanim.left, animReanim.up, animReanim.down,
+	animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right }) do
+	table.insert(allAnims, a)
 end
 
 local function songIndex(chart)
-\tfor i, s in ipairs(SONGS) do
-\t\tif s.chart == chart then return i end
-\tend
-\treturn nil
+	for i, s in ipairs(SONGS) do
+		if s.chart == chart then return i end
+	end
+	return nil
 end
 
 ok(songIndex("im-boxing-match-man.json") ~= nil, "song list has boxing match")
@@ -206,32 +215,27 @@ end
 """)
 
 # ---- part 2: attackKind -----------------------------------------------------
-out.append("\ndo\n" + attack_code + "\n" + """
+out.append(NL + "do" + NL + attack_code + NL + """
 for _, k in ipairs({ "Blue Serious Punch", "Orange Normal Punch", "White Normal Punch",
-\t"Blue Normal Punch", "Kill Blue", "Fake Kill Blue", "PUNCH" }) do
-\tok(attackKind(k) == true, "attack kind: " .. k)
+	"Blue Normal Punch", "Kill Blue", "Fake Kill Blue", "PUNCH" }) do
+	ok(attackKind(k) == true, "attack kind: " .. k)
 end
 for _, k in ipairs({ "glove", "dodge note", "hex note", "bf note", "normal", "", false }) do
-\tok(attackKind(k) == false, "not an attack kind: " .. tostring(k))
+	ok(attackKind(k) == false, "not an attack kind: " .. tostring(k))
 end
 print("attack kind tests done")
 end
 """)
 
 # ---- part 3: bot play update with attack notes ------------------------------
-out.append("""
-do
--- >>> SBDodge >>>
-""")
-out.append(dodge_code + "\n")
-out.append("""
--- SBAttack helper (attackKind)
-""")
-out.append(attack_code + "\n")
-out.append(r"""
-animDodge = { name = "DodgeAnim", looped = false }
+out.append(NL + "do" + NL + "-- >>> SBDodge >>>" + NL)
+out.append(dodge_code + NL)
+out.append("-- SBAttack helper (attackKind)" + NL)
+out.append(attack_code + NL)
+out.append("""animDodge = { name = "DodgeAnim", looped = false }
 animDodge2 = { name = "DodgeAnim2", looped = false }
 animAttack = { name = "AttackAnim", looped = false }
+animBoxAttack = { name = "BoxAttackAnim", looped = false }
 dodgeHoldMs = 400
 dodgeHoldMs2 = 550
 
@@ -239,6 +243,8 @@ local botNotes, botIndex, botDodges, botDodgeIndex, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
 local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
 local log = {}
+local __boxSong = false
+local function boxSongActive() return __boxSong end
 local function botRelease()
 	if locked then
 		locked = false
@@ -260,7 +266,7 @@ local function botTick(ms)
 	log = {}
 """)
 out.append(block_code)
-out.append(r"""
+out.append("""
 	return log
 end
 
@@ -275,6 +281,8 @@ local function resetRun(notes, dodges)
 	animDodge = { name = "DodgeAnim", looped = false }
 	animDodge2 = { name = "DodgeAnim2", looped = false }
 	animAttack = { name = "AttackAnim", looped = false }
+	animBoxAttack = { name = "BoxAttackAnim", looped = false }
+	__boxSong = false
 	locked = false
 	lockedAnim = nil
 	botHoldUntil = nil
@@ -282,7 +290,7 @@ local function resetRun(notes, dodges)
 	log = {}
 end
 
--- punch note plays attack.anim instead of the direction pose
+-- punch note plays attack.anim instead of the direction pose (non-box song)
 resetRun({
 	{ time = 100, col = 0, sustain = 0, kind = "Blue Serious Punch" },
 	{ time = 400, col = 1, sustain = 0 },
@@ -293,7 +301,7 @@ ok(locked == false and animAttack.looped == false, "one-shot punch does not lock
 l = botTick(400)
 ok(#l == 1 and l[1] == "state:down", "next plain note still plays its direction")
 
--- every punch kind hits attack.anim
+-- every punch kind hits attack.anim outside box songs
 for _, kind in ipairs({ "Orange Normal Punch", "Kill Blue", "Fake Kill Blue", "White Normal Punch" }) do
 	resetRun({ { time = 200, col = 2, sustain = 0, kind = kind } })
 	l = botTick(200)
@@ -358,6 +366,72 @@ l = botTick(100)
 ok(#l == 1 and l[1] == "state:left" and botHoldUntil == 1100, "sustain holds until 1100")
 l = botTick(300)
 ok(#l == 1 and l[1] == "play:AttackAnim" and locked == false, "punch interrupts the sustain with attack.anim")
+
+-- box songs: punch notes play box attack.anim, not attack.anim
+resetRun({
+	{ time = 100, col = 0, sustain = 0, kind = "Blue Serious Punch" },
+	{ time = 400, col = 1, sustain = 0 },
+})
+__boxSong = true
+local lb = botTick(100)
+ok(#lb == 1 and lb[1] == "play:BoxAttackAnim", "box song punch -> box attack.anim (no direction pose)")
+ok(locked == false and animAttack.looped == false and animBoxAttack.looped == false, "one-shot box punch does not lock")
+lb = botTick(400)
+ok(#lb == 1 and lb[1] == "state:down", "next plain note in a box song plays its box direction")
+
+-- every punch kind on a box song hits box attack.anim
+for _, kind in ipairs({ "Orange Normal Punch", "Kill Blue", "Fake Kill Blue", "White Normal Punch" }) do
+	resetRun({ { time = 200, col = 2, sustain = 0, kind = kind } })
+	__boxSong = true
+	lb = botTick(200)
+	ok(#lb == 1 and lb[1] == "play:BoxAttackAnim", kind .. " on box song -> box attack.anim")
+end
+
+-- held punch on a box song: box attack loops for the sustain
+resetRun({
+	{ time = 500, col = 2, sustain = 800, kind = "Orange Normal Punch" },
+}, {})
+__boxSong = true
+lb = botTick(500)
+ok(#lb == 1 and lb[1] == "play:BoxAttackAnim", "held box punch -> box attack.anim")
+ok(locked == true and lockedAnim == animBoxAttack and animBoxAttack.looped == true, "held box punch locks + loops box attack")
+ok(botHoldUntil == 1300, "held box punch holds until 1300")
+lb = botTick(1299)
+ok(#lb == 0 and locked == true, "box attack hold still running at 1299")
+lb = botTick(1300)
+ok(#lb == 1 and lb[1] == "state:idle" and locked == false, "box attack hold ends at 1300")
+ok(animBoxAttack.looped == false, "box attack loop stops when the hold ends")
+
+-- box attack missing on a box song: falls back to attack.anim
+resetRun({ { time = 200, col = 0, sustain = 0, kind = "Blue Serious Punch" } })
+__boxSong = true
+animBoxAttack = nil
+lb = botTick(200)
+ok(#lb == 1 and lb[1] == "play:AttackAnim", "box attack missing -> attack.anim fallback")
+
+-- non-box song: punch notes use attack.anim even when box attack is loaded
+resetRun({ { time = 200, col = 1, sustain = 0, kind = "Kill Blue" } })
+__boxSong = false
+lb = botTick(200)
+ok(#lb == 1 and lb[1] == "play:AttackAnim", "non-box song punch -> attack.anim")
+
+-- both attack anims missing: direction pose
+resetRun({ { time = 200, col = 2, sustain = 0, kind = "Orange Normal Punch" } })
+__boxSong = true
+animBoxAttack = nil
+animAttack = nil
+lb = botTick(200)
+ok(#lb == 1 and lb[1] == "state:up", "both attack anims missing -> direction pose")
+
+-- dodge still wins over a box punch
+resetRun({
+	{ time = 400, col = 0, sustain = 0, kind = "Blue Serious Punch" },
+}, { 300 })
+__boxSong = true
+lb = botTick(300)
+ok(#lb == 1 and lb[1] == "play:DodgeAnim", "dodge plays first on a box song")
+lb = botTick(400)
+ok(#lb == 0 and botIndex == 2, "box punch inside the dodge hold is skipped")
 
 print(string.format("box tests: %d passed, %d failed", passed, failed))
 if failed > 0 then error("box tests failed") end
