@@ -25,16 +25,18 @@ The silly_billy songs download from this repo's `content/` folder into `UhhhhhhR
 - `ruckus.mp3` -> `ruckus.mp3`
 - `sporting.mp3` -> `sporting.mp3`
 - `target-practice.mp3` -> `target-practice.mp3`
+- `glitcher.mp3` -> `glitcher.mp3`
+- `sporting reanim.mp3` -> `sporting reanim.mp3`
 
-All eight mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
+All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
 
 ## Bot Play dodge
 
-`modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart: a note/event whose kind contains `dodge`, or an opponent-side typed note (`d` 4-7 with kind `left`/`right` - that is how `im-ballin-bro.json` marks its dodge cues: 79 marks, 77 unique times, 23.38 s to 26.79 s). `AnimLib.Chart` keeps those in `chart.marks`; plain `normal` opponent kinds are ignored. When a chart has none, the ballin schedule is the fallback. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
+`modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart: a note/event whose kind contains `dodge`, or an opponent-side typed note (`d` 4-7 with kind `left`/`right` - that is how `im-ballin-bro.json` marks its dodge cues: 79 marks, 77 unique times, 23.38 s to 26.79 s). `AnimLib.Chart` keeps those in `chart.marks`; plain `normal` opponent kinds are ignored. `sporting-hard-reanim.json` marks its dodge mechanic with `dodge note` kinds on both sides (106 player notes + 106 opponent marks = 212 unique dodge times, 38.4 s to 140.7 s); `glitcher-hard.json` has none (its `bf note`, `gf note`, `whit note`, `carol note`, `drone note` player notes and `hex note` opponent marks are not dodge cues), so no dodges fire on glitcher. When a chart has none, the ballin schedule is the fallback. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
 
 ## Files
 
-- `content/` - the eight FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`) and the eight mp3s
+- `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.json`) and the ten mp3s
 - `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
 - `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`, `UhhhhhhChartMedia` song downloads)
 - `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above
