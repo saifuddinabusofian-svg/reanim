@@ -20,7 +20,8 @@ local ASSETS = {
 	down  = "boy down.anim",
 	dodge = "dodge.anim", -- Bot Play dodge anim
 	dodge2 = "dodge_2.anim", -- Bot Play second dodge anim (50% pick)
-	attack = "attack.anim", -- Bot Play attack anim (box songs' punch notes)
+	attack = "attack.anim", -- Bot Play attack anim (punch notes)
+	boxattack = "box attack.anim", -- Bot Play attack anim while a box song is on
 	box = {
 		idle  = "idle box.anim",
 		up    = "box UP.anim",
@@ -48,6 +49,7 @@ local DODGE_ANIMS_2 = { ASSETS.dodge2, "boy dodge 2.anim" }
 -- >>> SBBox >>>
 local BOX_ANIM_KEYS = {
 	attack = { attack = true, boyattack = true },
+	boxattack = { boxattack = true },
 	idle   = { idlebox = true, boxidle = true },
 	up     = { boxup = true },
 	down   = { boxdown = true },
@@ -56,6 +58,7 @@ local BOX_ANIM_KEYS = {
 }
 local BOX_ANIM_FILES = {
 	attack = { ASSETS.attack, "boy attack.anim" },
+	boxattack = { ASSETS.boxattack, "boy box attack.anim" },
 	idle   = { ASSETS.box.idle, "box idle.anim" },
 	up     = { ASSETS.box.up },
 	down   = { ASSETS.box.down },
@@ -132,6 +135,7 @@ local animIdle, animRight, animLeft, animUp, animDown
 local animDodge = nil
 local animDodge2 = nil
 local animAttack = nil
+local animBoxAttack = nil
 local animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 local animReanim = {}
 
@@ -646,6 +650,7 @@ m.Init = function(figure)
 		return nil
 	end
 	animAttack = findBoxAnim("attack")
+	animBoxAttack = findBoxAnim("boxattack")
 	animBox.idle  = findBoxAnim("idle")
 	animBox.up    = findBoxAnim("up")
 	animBox.down  = findBoxAnim("down")
@@ -657,7 +662,7 @@ m.Init = function(figure)
 		animIdle, animRight, animLeft, animUp, animDown,
 		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
 		animDodge, animDodge2,
-		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right,
+		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack,
 	}) do
 		if a then table.insert(allAnims, a) end
 	end
@@ -1055,15 +1060,18 @@ m.Update = function(dt, figure)
 			local n = botNotes[botIndex]
 			botIndex = botIndex + 1
 			if not (locked and (lockedAnim == animDodge or lockedAnim == animDodge2)) then
-				if animAttack and attackKind(n.kind) then
-					-- box songs: punch notes play attack.anim once (looped while
-					-- the note is held) instead of the direction pose
+				local atkAnim = animAttack
+				if animBoxAttack and boxSongActive() then atkAnim = animBoxAttack end
+				if atkAnim and attackKind(n.kind) then
+					-- punch notes play attack.anim once (box attack.anim while a
+					-- box song is on), looped while the note is held, instead
+					-- of the direction pose
 					if locked then botRelease() end
-					forcePlay(animAttack, true)
+					forcePlay(atkAnim, true)
 					if n.sustain > 0 then
 						locked = true
-						lockedAnim = animAttack
-						animAttack.looped = true
+						lockedAnim = atkAnim
+						atkAnim.looped = true
 						botHoldUntil = n.time + n.sustain
 					end
 				else
@@ -1113,6 +1121,7 @@ m.Destroy = function(figure)
 	animDodge = nil; animDodge2 = nil
 	animAttack = nil
 	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
+	animBoxAttack = nil
 	animReanim = {}
 
 	state = "none"; waitingIdle = false; idleTimer = 0
