@@ -15,6 +15,8 @@ on:
       - .github/make_dodge_test.py
       - .github/make_newsong_test.py
       - .github/make_reanim_dodge_test.py
+      - .github/patch_box.py
+      - .github/make_box_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -59,9 +61,12 @@ jobs:
       - name: Patch new songs (ruckus, sporting, target practice)
         run: python3 .github/patch_newsongs.py
 
+      - name: Patch box anims, attack anim + scrolling drop-down
+        run: python3 .github/patch_box.py
+
       - name: Verify song wiring
         run: |
-          grep -n "obliterated\|ruckus\|sporting\|target-practice\|glitcher" modules/silly_billy.lua source/reanim.lua
+          grep -n "obliterated\|ruckus\|sporting\|target-practice\|glitcher\|attack.anim\|box UP.anim\|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
 
       - name: Install Luau 0.751
         run: |
@@ -105,6 +110,11 @@ jobs:
         run: |
           python3 .github/make_reanim_dodge_test.py
           ./luau-bin/luau .build/test_reanim_dodge.lua
+
+      - name: Run box anim + attack tests
+        run: |
+          python3 .github/make_box_test.py
+          ./luau-bin/luau .build/test_box.lua
 
       - name: Commit results
         run: |
