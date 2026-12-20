@@ -7795,6 +7795,15 @@ do
 		end
 		local out = chart.notes
 		local count = 0
+		-- ChartMarks: opponent-side notes that carry a note kind
+		local marks = {}
+		local markCount = 0
+		local function mark(t, d, k)
+			if type(t) ~= "number" or type(d) ~= "number" then return end
+			if type(k) ~= "string" or k == "" or k:lower() == "normal" then return end
+			markCount += 1
+			marks[markCount] = { time = t, col = math.floor(d) % 4, kind = k }
+		end
 		local function push(t, d, l, k)
 			if type(t) ~= "number" or type(d) ~= "number" then return end
 			count += 1
@@ -7810,8 +7819,13 @@ do
 				if type(n) == "table" then
 					local t = tonumber(n.t or n.time or n[1])
 					local d = tonumber(n.d or n.data or n[2])
-					if t ~= nil and d ~= nil and d < 4 then
-						push(t, d, tonumber(n.l or n.sustain or n[3]) or 0, n.k or n.kind or n.type or n[4])
+					if t ~= nil and d ~= nil then
+						local kind = n.k or n.kind or n.type or n[4]
+						if d < 4 then
+							push(t, d, tonumber(n.l or n.sustain or n[3]) or 0, kind)
+						else
+							mark(t, d, kind)
+						end
 					end
 				end
 			end
@@ -7827,6 +7841,8 @@ do
 							if raw > 3 then playerNote = not mustHit end
 							if playerNote then
 								push(n[1], raw, n[3], n[4])
+							elseif raw > 3 then
+								mark(n[1], raw, n[4])
 							end
 						end
 					end
@@ -7884,6 +7900,13 @@ do
 			end
 			return a.time < b.time
 		end)
+		table.sort(marks, function(a, b)
+			if a.time == b.time then
+				return a.col < b.col
+			end
+			return a.time < b.time
+		end)
+		chart.marks = marks
 		chart.time = out[#out].time
 		return chart
 	end
