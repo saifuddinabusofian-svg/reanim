@@ -231,7 +231,7 @@ local function loadChart(song)
 	local lastErr = nil
 	for _, name in ipairs(names) do
 		local chart, info = AnimLib.Chart.Find(name)
-		if chart then return chart.notes, info, chart.events end
+		if chart then return chart.notes, info, chart.events, chart.marks end
 		lastErr = info
 	end
 	return nil, lastErr or "chart not found"
@@ -257,15 +257,33 @@ local function chartDodgeKey(song)
 	return (tostring((song and song.chart) or ""):lower():gsub("%.json$", ""))
 end
 
-local function buildDodgeTimes(song, notes, events)
+-- dodge cues: a note/event whose kind contains "dodge", or an opponent-side
+-- typed note: the ballin chart puts its dodge cues on the opponent side (d 4-7)
+-- with kind "left" / "right". plain "normal" opponent kinds are ignored.
+local function hasDodgeWord(k)
+	return tostring(k or ""):lower():find("dodge", 1, true) ~= nil
+end
+
+local function markIsDodge(k)
+	local s = tostring(k or ""):lower()
+	if s == "" or s == "normal" then return false end
+	return s == "left" or s == "right" or s:find("dodge", 1, true) ~= nil
+end
+
+local function buildDodgeTimes(song, notes, events, marks)
 	local times = {}
 	for _, n in ipairs(notes or {}) do
-		if type(n) == "table" and tostring(n.kind or ""):lower():find("dodge", 1, true) then
+		if type(n) == "table" and hasDodgeWord(n.kind) then
 			table.insert(times, n.time)
 		end
 	end
+	for _, m in ipairs(marks or {}) do
+		if type(m) == "table" and markIsDodge(m.kind) then
+			table.insert(times, m.time)
+		end
+	end
 	for _, ev in ipairs(events or {}) do
-		if type(ev) == "table" and tostring(ev.name or ""):lower():find("dodge", 1, true) then
+		if type(ev) == "table" and hasDodgeWord(ev.name) then
 			table.insert(times, ev.time)
 		end
 	end
@@ -276,7 +294,12 @@ local function buildDodgeTimes(song, notes, events)
 		end
 	end
 	table.sort(times, function(a, b) return a < b end)
-	return times
+	-- one dodge per timestamp (two marks can share a time)
+	local out = {}
+	for _, t in ipairs(times) do
+		if #out == 0 or out[#out] ~= t then out[#out + 1] = t end
+	end
+	return out
 end
 
 -- at each dodge time: dodge.anim plays, with a 50% roll of dodge_2.anim instead
@@ -347,7 +370,7 @@ local function botStart()
 	botDodgeIndex = 1
 	botRelease()
 	local song = SONGS[currentSong]
-	local notes, info, events = loadDhart(song)
+	local notes, info, events, marks = loadChart(song)
 	if not notes then
 		warn("[SillyBilly] bot play: " .. tostring(info))
 		return nil, info
@@ -358,7 +381,7 @@ local function botStart()
 		return nil, info
 	end
 	botNotes = notes
-	botDodges = buildDodgeTimes(song, notes, events)
+	botDodges = buildDodgeTimes(song, notes, events, marks)
 	botDodgeIndex = 1
 	local dodgeCount = #botDodges
 	if dodgeCount > 0 then
