@@ -74,6 +74,7 @@ m.Config = function(parent)
 		"Teclas:\n  Right = D\n  Up = W\n  Down = S\n  Left = A"
 			.. "\n  Reanimated chance = " .. math.floor(CHANCE_REANIMATED * 100) .. "%"
 			.. "\n  Long press = loops anim"
+			.. "\n  Dodge chance (Bot Play) = 50%"
 			.. "\n  Bot Play = plays the song's .json chart"
 			.. "\n  Charts go in UhhhhhhReanim/Content/Anims/",
 		14, Enum.TextXAlignment.Left)
@@ -240,6 +241,7 @@ end
 -- (steps 200..3626), converted to ms with the song's BPM changes
 -- (150 -> 300 -> 160 -> 300 bpm).
 -- >>> SBDodge >>>
+local DODGE_CHANCE = 0.5 -- chance each dodge time plays the dodge anim
 local DODGE_SCHEDULES = {
 	["im-ballin-bro"] = {
 		20000, 20600, 21200, 22100, 27800, 28500, 79300, 85600,
@@ -345,7 +347,7 @@ local function botStart()
 	local dodgeCount = #botDodges
 	if dodgeCount > 0 then
 		if animDodge then
-			info = tostring(info) .. " + " .. dodgeCount .. " dodges"
+			info = tostring(info) .. " + " .. dodgeCount .. " dodges (" .. math.floor(DODGE_CHANCE * 100) .. "% chance)"
 		else
 			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. ")"
 			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. ")")
@@ -805,7 +807,7 @@ m.Update = function(dt, figure)
 				botDodgeIndex = botDodgeIndex + 1
 				due = true
 			end
-			if due and animDodge then
+			if due and animDodge and math.random() < DODGE_CHANCE then
 				if locked then botRelease() end
 				forcePlay(animDodge, true)
 				locked = true
