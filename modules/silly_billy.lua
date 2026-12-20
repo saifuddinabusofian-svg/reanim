@@ -44,6 +44,8 @@ local SONGS = {
 	{ label = "ruckus", file = "ruckus.mp3", chart = "ruckus-hard.json" },
 	{ label = "sporting", file = "sporting.mp3", chart = "sporting-hard.json" },
 	{ label = "target practice", file = "target-practice.mp3", chart = "target-practice-hard.json" },
+	{ label = "glitcher", file = "glitcher.mp3", chart = "glitcher-hard.json" },
+	{ label = "sporting reanim", file = "sporting reanim.mp3", chart = "sporting-hard-reanim.json" },
 }
 local currentSong = 1
 
