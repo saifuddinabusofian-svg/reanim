@@ -34,6 +34,18 @@ All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in 
 
 `modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart: a note/event whose kind contains `dodge`, or an opponent-side typed note (`d` 4-7 with kind `left`/`right` - that is how `im-ballin-bro.json` marks its dodge cues: 79 marks, 77 unique times, 23.38 s to 26.79 s). `AnimLib.Chart` keeps those in `chart.marks`; plain `normal` opponent kinds are ignored. `sporting-hard-reanim.json` marks its dodge mechanic with `dodge note` kinds on both sides (106 player notes + 106 opponent marks = 212 unique dodge times, 38.4 s to 140.7 s); `glitcher-hard.json` has none (its `bf note`, `gf note`, `whit note`, `carol note`, `drone note` player notes and `hex note` opponent marks are not dodge cues), so no dodges fire on glitcher. When a chart has none, the ballin schedule is the fallback. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
 
+
+## Box anims, attack anim + scrolling song list
+
+`modules/silly_billy.lua` (Bot Play + manual play, `BOX_SONGS`):
+
+- The three box songs - `boxing match` (`im-boxing-match-man.json`), `ballin` (`im-ballin-bro.json`), `sporting reanim` (`sporting-hard-reanim.json`) - use the box set instead of the boy / reanimated anims: `box UP.anim`, `box Down.anim`, `box Left.anim`, `box Right.anim`, and `idle box.anim` for the idle pose. No reanimated roll on box songs (there is no reanimated box anim).
+- Files are matched loosely in `UhhhhhhReanim/Content/Anims/`: case, spaces and underscores do not matter (`box UP.anim`, `box_up.anim`, `boxup.anim` all hit the up slot). A missing one falls back to the boy anim and only warns.
+- `attack.anim` plays in Bot Play instead of the direction pose on punch notes: chart kinds containing `punch` or `kill` (`Blue Serious Punch`, `Orange Serious Punch`, `White Normal Punch`, `Blue Normal Punch`, `Orange Normal Punch`, `Kill Blue`, `Fake Kill Blue`). A held punch note (sustain) loops it until the hold ends; a later note interrupts it like a direction sustain. Missing `attack.anim` just falls back to the direction pose.
+- `attack.anim`, the box anims and the dodge anims stay out of `m.Assets`, so a missing one can never block the moveset from starting.
+- The song drop-down is a `ScrollingFrame`: it shows at most 6 rows (flips above the song bar when there is not enough room below, clamps to the screen width) and scrolls through all ten songs, opening scrolled to the selected one. That is the iPhone SE fix - the old fixed-height list ran off the top of a short screen.
+- `.github/patch_box.py` applies all of this during the `chart-build` workflow; `.github/make_box_test.py` is the box test harness.
+
 ## Files
 
 - `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.json`) and the ten mp3s
