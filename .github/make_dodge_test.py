@@ -19,7 +19,7 @@ if i < 0 or j < 0:
 dodge_code = mod_src[i + len("-- >>> SBDodge >>>"):j].strip("\n")
 
 # 3. the Bot Play dodge part of m.Update
-i = mod_src.find("-- dodge (Bot Play only): play the dodge anim")
+i = mod_src.find("-- dodge (Bot Play only): play a dodge anim")
 if i < 0:
     sys.exit("anchor: dodge update block not found")
 i = mod_src.rfind("\n", 0, i) + 1
@@ -44,9 +44,16 @@ chart_code = reanim_src[i + len("-- >>> UhhhhhhChart >>>"):j].strip("\n")
 m_assets_block = mod_src[mod_src.find("m.Assets = {"):mod_src.find("m.Config = function")]
 checks = [
     ("module: dodge anim added to allAnims", "animReanim.down,\n\t\tanimDodge," in mod_src),
-    ("module: dodge holds skip chart notes", "if not (locked and lockedAnim == animDodge) then" in mod_src),
+    ("module: dodge holds skip chart notes", "if not (locked and (lockedAnim == animDodge or lockedAnim == animDodge2)) then" in mod_src),
+    ("module: second dodge anim asset", 'dodge2 = "dodge_2.anim"' in mod_src),
+    ("module: dodge2 candidates", 'local DODGE2_ANIMS = { ASSETS.dodge2, "boy dodge_2.anim" }' in mod_src),
+    ("module: dodge2 anim loaded", "for _, f in ipairs(DODGE2_ANIMS) do" in mod_src),
+    ("module: dodge2 added to allAnims", "animDodge, animDodge2," in mod_src),
+    ("module: dodge2 hold measured", "dodge2HoldMs = holdMsFor(animDodge2)" in mod_src),
     ("module: dodge roll is 50 percent", "local DODGE_CHANCE = 0.5" in mod_src and "math.random() < DODGE_CHANCE" in mod_src),
-    ("module: status label shows dodge chance", 'math.floor(DODGE_CHANCE * 100)' in mod_src and 'dodges (' in mod_src),
+    ("module: dodge2 chosen on a roll", "animDodge2 and (not animDodge or math.random() < DODGE_CHANCE)" in mod_src),
+    ("module: status label shows dodge chance", 'math.floor(DODGE_CHANCE * 100)' in mod_src and 'dodges (' in mod_src and '% dodge_2.anim' in mod_src),
+    ("module: config text shows dodge2 chance", 'Dodge 2 chance (Bot Play) = 50%' in mod_src),
     ("module: botStart builds dodge times", "botDodges = buildDodgeTimes(song, notes, events)" in mod_src),
     ("module: dodge anim loaded from DODGE_ANIMS", "for _, f in ipairs(DODGE_ANIMS) do" in mod_src),
     ("module: dodge anim not in m.Assets", "ASSETS.dodge" not in m_assets_block and "dodge" not in m_assets_block.lower()),
@@ -78,6 +85,8 @@ TESTS_HEAD = """
 ok(ASSETS.dodge == "dodge.anim", "dodge anim name")
 ok(DODGE_CHANCE == 0.5, "dodge chance is 50 percent")
 ok(DODGE_ANIMS[1] == "dodge.anim" and DODGE_ANIMS[2] == "boy dodge.anim", "dodge anim candidates")
+ok(ASSETS.dodge2 == "dodge_2.anim", "second dodge anim name")
+ok(DODGE2_ANIMS[1] == "dodge_2.anim" and DODGE2_ANIMS[2] == "boy dodge_2.anim", "second dodge anim candidates")
 
 local sched = DODGE_SCHEDULES["im-ballin-bro"]
 ok(type(sched) == "table" and #sched == 15, "ballin dodge schedule: 15 dodges")
@@ -130,12 +139,13 @@ end
 
 BOT_HEAD = """
 -- Bot Play dodge runtime: the real block from m.Update, fake upvalues
-local botNotes, botIndex, botDodges, botDodgeIndex, dodgeHoldMs, nowMs
+local botNotes, botIndex, botDodges, botDodgeIndex, dodgeHoldMs, dodge2HoldMs, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
 local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
 local animDodge = nil
+local animDodge2 = nil
 local log = {}
--- deterministic roll for the 50% dodge chance: math.random() returns __roll
+-- deterministic roll for the 50% dodge_2 chance: math.random() returns __roll
 local __roll = 0
 local __math = {}
 for k, v in pairs(math) do __math[k] = v end
@@ -169,17 +179,23 @@ BOT_TAIL = """
 	return log
 end
 
-local function resetRun(notes, dodges, holdMs, withDodgeAnim, roll)
+local function resetRun(notes, dodges, holdMs, withDodgeAnim, roll, withDodge2, hold2Ms)
 	__roll = roll or 0
 	botNotes = notes
 	botIndex = 1
 	botDodges = dodges
 	botDodgeIndex = 1
 	dodgeHoldMs = holdMs or 400
-	if withDodgeAnim == false then
+	dodge2HoldMs = hold2Ms or holdMs or 400
+	if withDodgeAnim == false or withDodgeAnim == "only2" then
 		animDodge = nil
 	else
 		animDodge = { name = "DodgeAnim", looped = false }
+	end
+	if withDodge2 == true or withDodgeAnim == "only2" then
+		animDodge2 = { name = "Dodge2Anim", looped = false }
+	else
+		animDodge2 = nil
 	end
 	locked = false
 	lockedAnim = nil
@@ -258,48 +274,92 @@ botIndex = 1
 l = botTick(300)
 ok(#l == 1 and l[1] == "state:up", "nil dodge list: notes still play")
 
--- 50% chance: a failed roll skips the dodge without locking or blocking notes
+-- second dodge anim: with both anims, a roll under 0.5 plays dodge_2.anim
 resetRun({
 	{ time = 500, col = 1, sustain = 0 },
 	{ time = 900, col = 3, sustain = 0 },
-}, { 450 }, 400, true, 0.5)
+	{ time = 1200, col = 0, sustain = 0 },
+}, { 450 }, 400, true, 0.25, true, 600)
 l = botTick(450)
-ok(#l == 0 and locked == false and botDodgeIndex == 2, "failed dodge roll: no dodge, time consumed")
+ok(#l == 1 and l[1] == "play:Dodge2Anim" and locked == true and lockedAnim == animDodge2, "roll 0.25: second dodge anim plays")
+ok(botHoldUntil == 1050, "roll 0.25: hold uses the second anim's length (450 + 600)")
 l = botTick(500)
-ok(#l == 1 and l[1] == "state:down", "failed dodge roll: note in the window still plays")
-l = botTick(900)
-ok(#l == 1 and l[1] == "state:right", "failed dodge roll: next note plays")
+ok(#l == 0 and botIndex == 2, "dodge_2: note at 500 is skipped, 900 not yet due")
+l = botTick(1049)
+ok(#l == 0 and locked == true and botIndex == 3, "still holding dodge_2 at 1049ms; note at 900 skipped")
+l = botTick(1050)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "dodge_2 hold ends at 1050ms with idle")
+l = botTick(1200)
+ok(#l == 1 and l[1] == "state:left", "note after the dodge_2 plays")
 
--- roll just under 0.5 plays the dodge; just over skips it
-resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.4999)
+-- a roll at/over 0.5 plays the first dodge anim
+resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.5001, true, 600)
 l = botTick(450)
-ok(#l == 1 and l[1] == "play:DodgeAnim" and locked == true, "roll 0.4999: dodge plays")
+ok(#l == 1 and l[1] == "play:DodgeAnim" and locked == true and lockedAnim == animDodge, "roll 0.5001: first dodge anim plays")
+ok(botHoldUntil == 850, "roll 0.5001: hold uses the first anim's length (450 + 400)")
 l = botTick(850)
-ok(#l == 1 and l[1] == "state:idle" and locked == false, "roll 0.4999: dodge hold ends")
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "first dodge hold ends at 850ms")
 
-resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.5001)
+-- edge: exactly 0.5 is the first anim, 0.4999 is dodge_2
+resetRun({ { time = 5000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.5, true)
 l = botTick(450)
-ok(#l == 0 and locked == false and botDodgeIndex == 2, "roll 0.5001: dodge skipped")
-l = botTick(2000)
-ok(#l == 1 and l[1] == "state:left", "roll 0.5001: notes continue")
+ok(#l == 1 and l[1] == "play:DodgeAnim" and botDodgeIndex == 2, "roll 0.5: first dodge anim")
+resetRun({ { time = 5000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.4999, true)
+l = botTick(450)
+ok(#l == 1 and l[1] == "play:Dodge2Anim", "roll 0.4999: second dodge anim")
 
--- a failed dodge is not re-rolled on later frames
-resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.9)
+-- each dodge rolls on its own: first dodge_2, second dodge
+resetRun({
+	{ time = 2000, col = 0, sustain = 0 },
+	{ time = 3000, col = 1, sustain = 0 },
+}, { 450, 950 }, 400, true, 0.25, true)
 l = botTick(450)
-ok(#l == 0 and botDodgeIndex == 2, "failed roll: dodge index advanced")
-__roll = 0
-l = botTick(460)
-ok(#l == 0 and locked == false and botDodgeIndex == 2, "failed roll: no re-roll on the next frame")
-
--- two dodges: first roll fails, second plays
-resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450, 950 }, 400, true, 0.5)
-l = botTick(450)
-ok(#l == 0 and botDodgeIndex == 2, "two dodges: first roll fails")
-__roll = 0.25
+ok(l[1] == "play:Dodge2Anim" and lockedAnim == animDodge2 and botDodgeIndex == 2, "two dodges: first plays dodge_2")
+l = botTick(850)
+ok(l[1] == "state:idle", "two dodges: first hold ends")
+__roll = 0.75
 l = botTick(950)
-ok(#l == 1 and l[1] == "play:DodgeAnim", "two dodges: second roll plays the dodge")
+ok(l[1] == "play:DodgeAnim" and lockedAnim == animDodge and botDodgeIndex == 3, "two dodges: second plays dodge")
 l = botTick(1350)
-ok(#l == 1 and l[1] == "state:idle" and botDodgeIndex == 3, "two dodges: dodge hold ends")
+ok(l[1] == "state:idle" and locked == false, "two dodges: second hold ends")
+l = botTick(2000)
+ok(#l == 1 and l[1] == "state:left", "two dodges: note after both plays")
+
+-- no dodge anims at all: dodge time is consumed, notes keep playing
+resetRun({
+	{ time = 500, col = 1, sustain = 0 },
+	{ time = 900, col = 3, sustain = 0 },
+}, { 450 }, 400, false)
+l = botTick(450)
+ok(#l == 0 and locked == false and botDodgeIndex == 2, "no dodge anims: no dodge, time consumed")
+l = botTick(500)
+ok(#l == 1 and l[1] == "state:down", "no dodge anims: note in the window still plays")
+l = botTick(900)
+ok(#l == 1 and l[1] == "state:right", "no dodge anims: later note plays")
+
+-- only dodge_2.anim present: every dodge uses it
+resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, "only2", 0.9)
+l = botTick(450)
+ok(#l == 1 and l[1] == "play:Dodge2Anim" and lockedAnim == animDodge2, "only dodge_2: second anim plays on a high roll")
+
+-- only dodge.anim present (dodge_2.anim missing): every dodge uses it
+resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 400, true, 0.1)
+l = botTick(450)
+ok(#l == 1 and l[1] == "play:DodgeAnim" and lockedAnim == animDodge, "only dodge: first anim plays on a low roll")
+
+-- dodge_2 interrupts a sustain hold and skips notes inside the hold
+resetRun({
+	{ time = 100, col = 0, sustain = 1000 },
+	{ time = 600, col = 3, sustain = 0 },
+}, { 450 }, 400, true, 0.25, true)
+l = botTick(100)
+ok(#l == 1 and l[1] == "state:left" and locked == true and botHoldUntil == 1100, "sustain note holds until 1100")
+l = botTick(450)
+ok(#l == 1 and l[1] == "play:Dodge2Anim" and lockedAnim == animDodge2 and botHoldUntil == 850, "dodge_2 interrupts the sustain hold")
+l = botTick(600)
+ok(#l == 0 and botIndex == 3, "dodge_2 skips the note inside the hold")
+l = botTick(850)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "interrupted dodge_2 ends at 850ms")
 
 print(string.format("dodge tests: %d passed, %d failed", passed, failed))
 if failed > 0 then error("dodge tests failed") end
