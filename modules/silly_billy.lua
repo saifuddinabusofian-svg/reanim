@@ -18,8 +18,8 @@ local ASSETS = {
 	left  = "boy left.anim",
 	up    = "boy up.anim",
 	down  = "boy down.anim",
-	dodge  = "dodge.anim", -- Bot Play dodge anim (rename to your file)
-	dodge2 = "dodge_2.anim", -- second dodge anim: 50% chance instead of dodge
+	dodge = "dodge.anim", -- Bot Play dodge anim
+	dodge2 = "dodge_2.anim", -- Bot Play second dodge anim (50% pick)
 
 	-- the 4 reanimated variants, one per direction
 	reanimated = {
@@ -30,9 +30,9 @@ local ASSETS = {
 	},
 }
 
--- dodge anim files: the first one found in Anims/ wins
-local DODGE_ANIMS  = { ASSETS.dodge, "boy dodge.anim" }
-local DODGE2_ANIMS = { ASSETS.dodge2, "boy dodge_2.anim" }
+-- dodge anim files: first one found in Anims/ wins per slot
+local DODGE_ANIMS = { ASSETS.dodge, "boy dodge.anim" }
+local DODGE_ANIMS_2 = { ASSETS.dodge2, "boy dodge 2.anim" }
 
 -- song drop-down: display name -> file name + FNF chart json (file names stay out of the GUI)
 local SONGS = {
@@ -76,7 +76,7 @@ m.Config = function(parent)
 		"Teclas:\n  Right = D\n  Up = W\n  Down = S\n  Left = A"
 			.. "\n  Reanimated chance = " .. math.floor(CHANCE_REANIMATED * 100) .. "%"
 			.. "\n  Long press = loops anim"
-			.. "\n  Dodge 2 chance (Bot Play) = 50%"
+			.. "\n  Dodge (Bot Play) = dodge.anim / dodge_2.anim (50/50)"
 			.. "\n  Bot Play = plays the song's .json chart"
 			.. "\n  Charts go in UhhhhhhReanim/Content/Anims/",
 		14, Enum.TextXAlignment.Left)
@@ -128,7 +128,7 @@ local botStatusClearAt = 0
 local botDodges     = nil
 local botDodgeIndex = 1
 local dodgeHoldMs   = 400
-local dodge2HoldMs  = 400
+local dodgeHoldMs2  = 400
 
 -- ── GUI ──────────────────────────────────────────────────────────────────
 local guiRef = nil
@@ -238,14 +238,14 @@ local function loadChart(song)
 end
 
 -- ── MUSIC ─────────────────────────────────────────────────
--- ── DODGE (Bot Play only) ─────────────────────────────────────────────────────
+-- ── DODGE (Bot Play only) ─────────────────────────────────────
 -- Songs whose dodge mechanic lives in the song script instead of a chart
 -- field: chart name (lowercase, no .json) -> dodge times in ms.
 -- ballin: the 15 SPACE dodge steps from the original Ballin song script
 -- (steps 200..3626), converted to ms with the song's BPM changes
 -- (150 -> 300 -> 160 -> 300 bpm).
 -- >>> SBDodge >>>
-local DODGE_CHANCE = 0.5 -- chance a dodge plays the second dodge anim (dodge_2.anim) instead of dodge.anim
+local DODGE_CHANCE = 0.5 -- chance a dodge plays dodge_2.anim instead of dodge.anim
 local DODGE_SCHEDULES = {
 	["im-ballin-bro"] = {
 		20000, 20600, 21200, 22100, 27800, 28500, 79300, 85600,
@@ -277,6 +277,18 @@ local function buildDodgeTimes(song, notes, events)
 	end
 	table.sort(times, function(a, b) return a < b end)
 	return times
+end
+
+-- at each dodge time: dodge.anim plays, with a 50% roll of dodge_2.anim instead
+-- returns the anim to play and its hold length (ms)
+local function pickDodgeAnim()
+	if animDodge and animDodge2 then
+		if math.random() < DODGE_CHANCE then return animDodge2, dodgeHoldMs2 end
+		return animDodge, dodgeHoldMs
+	end
+	if animDodge then return animDodge, dodgeHoldMs end
+	if animDodge2 then return animDodge2, dodgeHoldMs2 end
+	return nil, 0
 end
 -- <<< SBDodge <<<
 
@@ -335,7 +347,7 @@ local function botStart()
 	botDodgeIndex = 1
 	botRelease()
 	local song = SONGS[currentSong]
-	local notes, info, events = loadChart(song)
+	local notes, info, events = loadDhart(song)
 	if not notes then
 		warn("[SillyBilly] bot play: " .. tostring(info))
 		return nil, info
@@ -351,14 +363,18 @@ local function botStart()
 	local dodgeCount = #botDodges
 	if dodgeCount > 0 then
 		if animDodge or animDodge2 then
+			local which
 			if animDodge and animDodge2 then
-				info = tostring(info) .. " + " .. dodgeCount .. " dodges (" .. math.floor(DODGE_CHANCE * 100) .. "% dodge_2.anim)"
+				which = ASSETS.dodge .. " / " .. ASSETS.dodge2 .. " 50/50"
+			elseif animDodge then
+				which = ASSETS.dodge
 			else
-				info = tostring(info) .. " + " .. dodgeCount .. " dodges (only " .. (animDodge2 and ASSETS.dodge2 or ASSETS.dodge) .. ")"
+				which = ASSETS.dodge2
 			end
+			info = tostring(info) .. " + " .. dodgeCount .. " dodges (" .. which .. ")"
 		else
-			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. ", " .. ASSETS.dodge2 .. ")"
-			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. ", " .. ASSETS.dodge2 .. ")")
+			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")"
+			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")")
 		end
 	end
 	playMusic(song.file)
@@ -488,7 +504,7 @@ m.Init = function(figure)
 		end
 	end
 	animDodge2 = nil
-	for _, f in ipairs(DODGE2_ANIMS) do
+	for _, f in ipairs(DODGE_ANIMS_2) do
 		local a = load(f, false)
 		if a and a.track then
 			animDodge2 = a
@@ -508,20 +524,26 @@ m.Init = function(figure)
 	local h = figure:FindFirstChildOfClass("Humanoid")
 	if h then h.WalkSpeed = 0; h.JumpPower = 0; h.AutoRotate = false end
 
-	local function holdMsFor(anim)
-		if anim then
-			local okLen, len = pcall(function()
-				local tr = anim.track
-				return tr and (tr.Time or tr.Duration or tr.time)
-			end)
-			if okLen and type(len) == "number" and len > 0 then
-				return math.clamp(len * 1000, 150, 800)
-			end
+	dodgeHoldMs = 400
+	if animDodge then
+		local okLen, len = pcall(function()
+			local tr = animDodge.track
+			return tr and (tr.Time or tr.Duration or tr.time)
+		end)
+		if okLen and type(len) == "number" and len > 0 then
+			dodgeHoldMs = math.clamp(len * 1000, 150, 800)
 		end
-		return 400
 	end
-	dodgeHoldMs  = holdMsFor(animDodge)
-	dodge2HoldMs = holdMsFor(animDodge2)
+	dodgeHoldMs2 = 400
+	if animDodge2 then
+		local okLen, len = pcall(function()
+			local tr = animDodge2.track
+			return tr and (tr.Time or tr.Duration or tr.time)
+		end)
+		if okLen and type(len) == "number" and len > 0 then
+			dodgeHoldMs2 = math.clamp(len * 1000, 150, 800)
+		end
+	end
 
 	waitingIdle = false; idleTimer = 0
 	pressDir = nil; pressAnim = nil; heldDir = nil
@@ -819,9 +841,9 @@ m.Update = function(dt, figure)
 		end
 		botLastMs = nowMs
 
-		-- dodge (Bot Play only): play a dodge anim at each dodge time and hold it
-		-- for its length; chart notes inside the hold are skipped.
-		-- 50% of dodges play the second dodge anim (dodge_2.anim), the rest dodge.anim.
+		-- dodge (Bot Play only): at each dodge time play a dodge anim
+		-- (dodge.anim, or dodge_2.anim on a 50% roll) and hold it for its
+		-- length; chart notes inside the hold are skipped
 		if botDodges then
 			local due = false
 			while botDodgeIndex <= #botDodges and nowMs >= botDodges[botDodgeIndex] do
@@ -829,17 +851,14 @@ m.Update = function(dt, figure)
 				due = true
 			end
 			if due then
-				local anim, holdMs = animDodge, dodgeHoldMs
-				if animDodge2 and (not animDodge or math.random() < DODGE_CHANCE) then
-					anim, holdMs = animDodge2, dodge2HoldMs
-				end
-				if anim then
+				local da, hold = pickDodgeAnim()
+				if da then
 					if locked then botRelease() end
-					forcePlay(anim, true)
+					forcePlay(da, true)
 					locked = true
-					lockedAnim = anim
+					lockedAnim = da
 					lockedAnim.looped = false
-					botHoldUntil = nowMs + holdMs
+					botHoldUntil = nowMs + hold
 				end
 			end
 		end
