@@ -8213,6 +8213,11 @@ end
 
 -- FNF songs for the silly_billy moveset: local file name (Content/Sounds) -> file name in this repo's content/.
 local UhhhhhhChartMedia = {
+	["bad-time.mp3"] = "bad-time.mp3",
+	["burning-in-hell.mp3"] = "burning-in-hell.mp3",
+	["devils-gambit.mp3"] = "devils-gambit.mp3",
+	["knockout.mp3"] = "knockout.mp3",
+	["nightmare-run.mp3"] = "nightmare-run.mp3",
 	["glitcher.mp3"] = "glitcher.mp3",
 	["sporting reanim.mp3"] = "sporting reanim.mp3",
 	["ruckus.mp3"] = "ruckus.mp3",

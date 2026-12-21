@@ -95,6 +95,11 @@ local SONGS = {
 	{ label = "target practice", file = "target-practice.mp3", chart = "target-practice-hard.json" },
 	{ label = "glitcher", file = "glitcher.mp3", chart = "glitcher-hard.json" },
 	{ label = "sporting reanim", file = "sporting reanim.mp3", chart = "sporting-hard-reanim.json" },
+	{ label = "bad time", file = "bad-time.mp3", chart = "bad-time-chart.json" },
+	{ label = "burning in hell", file = "burning-in-hell.mp3", chart = "burning-in-hell-chart.json" },
+	{ label = "devil's gambit", file = "devils-gambit.mp3", chart = "devils-gambit-chart.json" },
+	{ label = "knockout", file = "knockout.mp3", chart = "knockout-chart.json" },
+	{ label = "nightmare run", file = "nightmare-run.mp3", chart = "nightmare-run-chart.json" },
 }
 local currentSong = 1
 
