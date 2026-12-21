@@ -253,9 +253,19 @@ local function setState(newState)
 	if locked then return end
 	if newState == "idle" then
 		state = "idle"
+		-- >>> SBBoxIdle >>>
+		-- idle anims have to loop and restart from their first frame: idle box
+		-- loads as a one-shot (looped = false), so with the load-time clock
+		-- saved in m.Init Animator:Step saw t past the last keyframe and
+		-- froze on the final pose instead of playing the idle
 		local idleAnim = animIdle
 		if boxSongActive() and animBox.idle then idleAnim = animBox.idle end
+		if idleAnim then
+			idleAnim.looped = true
+			startFresh(idleAnim)
+		end
 		setOnly(idleAnim, false)
+		-- <<< SBBoxIdle <<<
 		waitingIdle = false
 		idleTimer   = 0
 	elseif newState == "right" or newState == "left"
@@ -605,6 +615,7 @@ local function botStart()
 	botDodges = nil
 	botDodgeIndex = 1
 	botRelease()
+	setState("idle")
 	botBlocks = nil
 	botBlockIndex = 1
 	local song = SONGS[currentSong]
@@ -853,6 +864,7 @@ m.Init = function(figure)
 		end
 	end
 	animBox.idle  = findBoxAnim("idle")
+	if animBox.idle then animBox.idle.looped = true end
 	animBox.up    = findBoxAnim("up")
 	animBox.down  = findBoxAnim("down")
 	animBox.left  = findBoxAnim("left")
