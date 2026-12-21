@@ -1,1 +1,91 @@
-aW1wb3J0IHN5cwpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKCnAgPSBQYXRoKHN5cy5hcmd2WzFdIGlmIGxlbihzeXMuYXJndikgPiAxIGVsc2UgIm1vZHVsZXMvc2lsbHlfYmlsbHkubHVhIikKb3V0X3BhdGggPSBQYXRoKHN5cy5hcmd2WzJdKSBpZiBsZW4oc3lzLmFyZ3YpID4gMiBlbHNlIHAKc3JjID0gcC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikKCmlmICI+Pj4gU0JDbGljayA+Pj4iIGluIHNyYzoKICAgIHByaW50KCJuby1jbGljayBwYXRjaCBhbHJlYWR5IGFwcGxpZWQiKQogICAgaWYgb3V0X3BhdGggIT0gcDoKICAgICAgICBvdXRfcGF0aC53cml0ZV90ZXh0KHNyYywgZW5jb2Rpbmc9InV0Zi04IikKICAgIHN5cy5leGl0KDApCgpjaGFuZ2VkID0gW10KCgpkZWYgc3dhcChuYW1lLCBvbGQsIG5ldyk6CiAgICBnbG9iYWwgc3JjCiAgICBuID0gc3JjLmNvdW50KG9sZCkKICAgIGlmIG4gIT0gMToKICAgICAgICBzeXMuZXhpdCgibm9jbGljayBhbmNob3IgJXM6IGV4cGVjdGVkIDEgb2NjdXJyZW5jZSwgZm91bmQgJWQiICUgKG5hbWUsIG4pKQogICAgc3JjID0gc3JjLnJlcGxhY2Uob2xkLCBuZXcsIDEpCiAgICBjaGFuZ2VkLmFwcGVuZChuYW1lKQoKCiMgMS4gbm8tY2xpY2sga2luZCBoZWxwZXJzLCBhZnRlciB0aGUgU0JCbG9jayBzZWN0aW9uCnN3YXAoImhlbHBlcnMiLCAiIiItLSA8PDwgU0JCbG9jayA8PDwKCmxvY2FsIGZ1bmN0aW9uIHBsYXlNdXNpYyhmaWxlTmFtZSkKIiIiLCAiIiItLSA8PDwgU0JCbG9jayA8PDwKCi0tID4+PiBTQkNsaWNrID4+PgotLSBjaGFydCBub3RlIGtpbmRzIHRoZSBwbGF5ZXIgZG9lcyBub3QgY2xpY2sgKGdob3N0IG5vdGVzKTogQm90IFBsYXkgc2tpcHMKLS0gdGhlbSBlbnRpcmVseSDigJQgbm8gYW5pbSwgbm8gcHJlc3MsIG5vIGludGVycnVwdCBvZiBhIGhlbGQgbm90ZS4KLS0gbm86ICAgYmx1ZWJvbmUsIGZpcmUsIGluaywgYmxhY2tkZWF0aCwgdHVubmVsaW5rLCB0dW5uZWxkZWF0aAotLSBjbGljazogb3JhbmdlYm9uZSwgcGFycnksIHR1bm5lbG5vcm1hbCAoYW5kIGV2ZXJ5IGtpbmQgbm90IGxpc3RlZCBhYm92ZSkKbG9jYWwgTk9fQ0xJQ0tfS0lORFMgPSB7Clx0Ymx1ZWJvbmUgPSB0cnVlLApcdGZpcmUgPSB0cnVlLApcdGluayA9IHRydWUsClx0YmxhY2tkZWF0aCA9IHRydWUsClx0dHVubmVsaW5rID0gdHJ1ZSwKXHR0dW5uZWxkZWF0aCA9IHRydWUsCn0KCmxvY2FsIGZ1bmN0aW9uIG5vQ2xpY2tLaW5kKGspClx0bG9jYWwgcyA9IHRvc3RyaW5nKGsgb3IgIiIpOmxvd2VyKCk6Z3N1YigiWyVzXyUtXSIsICIiKQpcdGlmIHMgPT0gIiIgdGhlbiByZXR1cm4gZmFsc2UgZW5kClx0cmV0dXJuIE5PX0NMSUNLX0tJTkRTW3NdID09IHRydWUKZW5kCi0tIDw8PCBTQkNsaWNrIDw8PAoKbG9jYWwgZnVuY3Rpb24gcGxheU11c2ljKGZpbGVOYW1lKQoiIiIpCgojIDIuIGJvdFN0YXJ0OiBmaWx0ZXIgbm8tY2xpY2sgbm90ZXMgb3V0IG9mIGJvdE5vdGVzLCByZXBvcnQgdGhlIGNvdW50CnN3YXAoImJvdFN0YXJ0IiwgIiIiXHRib3ROb3RlcyA9IG5vdGVzClx0Ym90RG9kZ2VzID0gYnVpbGREb2RnZVRpbWVzKHNvbmcsIG5vdGVzLCBldmVudHMsIG1hcmtzKQpcdGJvdEJsb2NrcyA9IG5pbApcdGJvdEJsb2NrSW5kZXggPSAxClx0aWYgYm94U29uZ0FjdGl2ZSgpIHRoZW4KXHRcdGJvdEJsb2NrcyA9IGJ1aWxkQmxvY2tUaW1lcyhub3Rlcywgb3BwcykKXHRlbmQKXHRib3REb2RnZUluZGV4ID0gMQpcdGxvY2FsIGRvZGdlQ291bnQgPSAjYm90RG9kZ2VzCiIiIiwgIiIiXHRib3REb2RnZXMgPSBidWlsZERvZGdlVGltZXMoc29uZywgbm90ZXMsIGV2ZW50cywgbWFya3MpClx0Ym90QmxvY2tzID0gbmlsClx0Ym90QmxvY2tJbmRleCA9IDEKXHRpZiBib3hTb25nQWN0aXZlKCkgdGhlbgpcdFx0Ym90QmxvY2tzID0gYnVpbGRCbG9ja1RpbWVzKG5vdGVzLCBvcHBzKQpcdGVuZApcdGxvY2FsIGNsaWNrZWQsIHNraXBwZWQgPSB7fSwgMApcdGZvciBfLCBuIGluIGlwYWlycyhub3RlcykgZG8KXHRcdGlmIHR5cGUobikgPT0gInRhYmxlIiBhbmQgbm9DbGlja0tpbmQobi5raW5kKSB0aGVuClx0XHRcdHNraXBwZWQgPSBza2lwcGVkICsgMQpcdFx0ZWxzZQpcdFx0XHRjbGlja2VkWyNjbGlja2VkICsgMV0gPSBuClx0XHRlbmQKXHRlbmQKXHRub3RlcyA9IGNsaWNrZWQKXHRib3ROb3RlcyA9IG5vdGVzClx0Ym90RG9kZ2VJbmRleCA9IDEKXHRsb2NhbCBkb2RnZUNvdW50ID0gI2JvdERvZGdlcwpcdGlmIHNraXBwZWQgPiAwIHRoZW4KXHRcdGluZm8gPSB0b3N0cmluZyhpbmZvKSAuLiAiIC0gIiAuLiBza2lwcGVkIC4uICIgbm8tY2xpY2siClx0ZW5kCiIiIikKCm91dF9wYXRoLnBhcmVudC5ta2RpcigcGFyZW50cz1UcnVlLCBleGlzdF9vaz1UcnVlKQpvdXRfcGF0aC53cml0ZV90ZXh0KHNyYywgZW5jb2Rpbmc9InV0Zi04IikKcHJpbnQoInBhdGNoZWQgbm8tY2xpY2siLCBwLCAiLT4iLCBvdXRfcGF0aCwgbGVuKHNyYyksICJjaGFyczsiLCAiLCAiLmpvaW4oY2hhbmdlZCkpCg==
+import sys
+from pathlib import Path
+
+p = Path(sys.argv[1] if len(sys.argv) > 1 else "modules/silly_billy.lua")
+out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else p
+src = p.read_text(encoding="utf-8")
+
+if ">>> SBClick >>>" in src:
+    print("no-click patch already applied")
+    if out_path != p:
+        out_path.write_text(src, encoding="utf-8")
+    sys.exit(0)
+
+changed = []
+
+
+def swap(name, old, new):
+    global src
+    n = src.count(old)
+    if n != 1:
+        sys.exit("noclick anchor %s: expected 1 occurrence, found %d" % (name, n))
+    src = src.replace(old, new, 1)
+    changed.append(name)
+
+
+# 1. no-click kind helpers, after the SBBlock section
+swap("helpers", """-- <<< SBBlock <<<
+
+local function playMusic(fileName)
+""", """-- <<< SBBlock <<<
+
+-- >>> SBClick >>>
+-- chart note kinds the player does not click (ghost notes): Bot Play skips
+-- them entirely — no anim, no press, no interrupt of a held note.
+-- no:   bluebone, fire, ink, blackdeath, tunnelink, tunneldeath
+-- click: orangebone, parry, tunnelnormal (and every kind not listed above)
+local NO_CLICK_KINDS = {
+\tbluebone = true,
+\tfire = true,
+\tink = true,
+\tblackdeath = true,
+\ttunnelink = true,
+\ttunneldeath = true,
+}
+
+local function noClickKind(k)
+\tlocal s = tostring(k or ""):lower():gsub("[%s_%-]", "")
+\tif s == "" then return false end
+\treturn NO_CLICK_KINDS[s] == true
+end
+-- <<< SBClick <<<
+
+local function playMusic(fileName)
+""")
+
+# 2. botStart: filter no-click notes out of botNotes, report the count
+swap("botStart", """\tbotNotes = notes
+\tbotDodges = buildDodgeTimes(song, notes, events, marks)
+\tbotBlocks = nil
+\tbotBlockIndex = 1
+\tif boxSongActive() then
+\t\tbotBlocks = buildBlockTimes(notes, opps)
+\tend
+\tbotDodgeIndex = 1
+\tlocal dodgeCount = #botDodges
+""", """\tbotDodges = buildDodgeTimes(song, notes, events, marks)
+\tbotBlocks = nil
+\tbotBlockIndex = 1
+\tif boxSongActive() then
+\t\tbotBlocks = buildBlockTimes(notes, opps)
+\tend
+\tlocal clicked, skipped = {}, 0
+\tfor _, n in ipairs(notes) do
+\t\tif type(n) == "table" and noClickKind(n.kind) then
+\t\t\tskipped = skipped + 1
+\t\telse
+\t\t\tclicked[#clicked + 1] = n
+\t\tend
+\tend
+\tnotes = clicked
+\tbotNotes = notes
+\tbotDodgeIndex = 1
+\tlocal dodgeCount = #botDodges
+\tif skipped > 0 then
+\t\tinfo = tostring(info) .. " - " .. skipped .. " no-click"
+\tend
+""")
+
+out_path.parent.mkdir(parents=True, exist_ok=True)
+out_path.write_text(src, encoding="utf-8")
+print("patched no-click", p, "->", out_path, len(src), "chars;", ", ".join(changed))
