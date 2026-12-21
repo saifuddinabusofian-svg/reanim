@@ -22,6 +22,8 @@ on:
       - .github/make_saw_test.py
       - .github/patch_block.py
       - .github/make_block_test.py
+      - .github/patch_noclick.py
+      - .github/make_noclick_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -78,12 +80,16 @@ jobs:
       - name: Patch opponent block anims + alt notes (box songs)
         run: python3 .github/patch_block.py
 
+      - name: Patch no-click chart note kinds
+        run: python3 .github/patch_noclick.py modules/silly_billy.lua modules/silly_billy.lua
+
       - name: Verify song wiring
         run: |
           grep -nE "obliterated|ruckus|sporting|target-practice|glitcher|attack.anim|box UP.anim|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
           grep -n "animBoxAttack" modules/silly_billy.lua
           grep -n "animBlock" modules/silly_billy.lua
           grep -n "chart.opps" source/reanim.lua modules/silly_billy.lua
+          grep -n "noClickKind" modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
@@ -142,6 +148,11 @@ jobs:
         run: |
           python3 .github/make_block_test.py
           ./luau-bin/luau .build/test_block.lua
+
+      - name: Run no-click note tests
+        run: |
+          python3 .github/make_noclick_test.py
+          ./luau-bin/luau .build/test_noclick.lua
 
       - name: Commit results
         run: |
