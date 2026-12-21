@@ -2,13 +2,19 @@ import json
 import sys
 from pathlib import Path
 
-# New songs uploaded to content/: ruckus, sporting, target practice, glitcher, sporting reanim.
+# New songs uploaded to content/: ruckus, sporting, target practice, glitcher, sporting reanim,
+# plus bad time, burning in hell, devil's gambit, knockout, nightmare run.
 NEW_SONGS = [
     ("ruckus", "ruckus.mp3", "ruckus-hard.json"),
     ("sporting", "sporting.mp3", "sporting-hard.json"),
     ("target practice", "target-practice.mp3", "target-practice-hard.json"),
     ("glitcher", "glitcher.mp3", "glitcher-hard.json"),
     ("sporting reanim", "sporting reanim.mp3", "sporting-hard-reanim.json"),
+    ("bad time", "bad-time.mp3", "bad-time-chart.json"),
+    ("burning in hell", "burning-in-hell.mp3", "burning-in-hell-chart.json"),
+    ("devil's gambit", "devils-gambit.mp3", "devils-gambit-chart.json"),
+    ("knockout", "knockout.mp3", "knockout-chart.json"),
+    ("nightmare run", "nightmare-run.mp3", "nightmare-run-chart.json"),
 ]
 
 
