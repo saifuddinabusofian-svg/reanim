@@ -58,6 +58,77 @@ def patch_reanim(path):
     print("reanim.lua: mapped new song mp3s to repo content/: " + ", ".join(file for _, file in missing))
 
 
+def patch_chart_empty(path):
+    p = Path(path)
+    text = p.read_text(encoding="utf-8")
+    if "#list == 0" in text:
+        print("reanim.lua: empty-difficulty fallback already applied")
+        return
+    lines = text.split("\n")
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.strip() == "local list = root.notes[difficulty]":
+            start = i
+            break
+    if start is None:
+        sys.exit("chart empty-list anchor: local list line not found")
+    base = lines[start][:len(lines[start]) - len(lines[start].lstrip())]
+    T = "\t"
+    expected = [
+        'local list = root.notes[difficulty]',
+        'if type(list) ~= "table" then',
+        'for _, key in ipairs({"normal", "hard", "easy", "default"}) do',
+        'if type(root.notes[key]) == "table" then',
+        'list = root.notes[key]',
+        'break',
+        'end',
+        'end',
+        'end',
+        'if type(list) ~= "table" then',
+        'for _, v in pairs(root.notes) do',
+        'if type(v) == "table" and type(v[1]) == "table" and (v[1].t ~= nil or v[1].d ~= nil) then',
+        'list = v',
+        'break',
+        'end',
+        'end',
+        'end',
+        'if type(list) == "table" then',
+        'fromFlat(list)',
+        'end',
+    ]
+    got = [ln.strip() for ln in lines[start:start + len(expected)]]
+    if got != expected:
+        sys.exit("chart empty-list anchor: block text mismatch")
+    new = [
+        base + 'local list = root.notes[difficulty]',
+        base + 'if type(list) ~= "table" or #list == 0 then',
+        base + T + 'list = nil',
+        base + T + 'for _, key in ipairs({"normal", "hard", "easy", "default"}) do',
+        base + T + T + 'local cand = root.notes[key]',
+        base + T + T + 'if type(cand) == "table" and #cand > 0 then',
+        base + T + T + T + 'list = cand',
+        base + T + T + T + 'break',
+        base + T + T + 'end',
+        base + T + 'end',
+        base + 'end',
+        base + 'if type(list) ~= "table" or #list == 0 then',
+        base + T + 'list = nil',
+        base + T + 'for _, v in pairs(root.notes) do',
+        base + T + T + 'if type(v) == "table" and #v > 0 and type(v[1]) == "table" and (v[1].t ~= nil or v[1].d ~= nil) then',
+        base + T + T + T + 'list = v',
+        base + T + T + T + 'break',
+        base + T + T + 'end',
+        base + T + 'end',
+        base + 'end',
+        base + 'if type(list) == "table" and #list > 0 then',
+        base + T + 'fromFlat(list)',
+        base + 'end',
+    ]
+    lines[start:start + len(expected)] = new
+    p.write_text("\n".join(lines), encoding="utf-8")
+    print("reanim.lua: chart parser skips empty difficulty lists")
+
+
 def chart_report(chart):
     data = json.loads(Path("content", chart).read_text(encoding="utf-8"))
     song = data.get("song") if isinstance(data.get("song"), dict) else data
@@ -114,6 +185,7 @@ def chart_report(chart):
 
 patch_module("modules/silly_billy.lua")
 patch_reanim("source/reanim.lua")
+patch_chart_empty("source/reanim.lua")
 for _, _, chart in NEW_SONGS:
     try:
         chart_report(chart)
