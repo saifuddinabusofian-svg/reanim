@@ -8,7 +8,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/saifuddinabusofian-sv
 
 ## Built-in FNF chart support (`AnimLib.Chart`)
 
-- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes; `chart.events` = event names/times/values (`{time, name, value}`); `chart.marks` = opponent-side typed notes `{time, col, kind}`).
+- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes; `chart.events` = event names/times/values (`{time, name, value}`); `chart.marks` = opponent-side typed notes `{time, col, kind}`; `chart.opps` = every opponent-side note `{time, col, kind}`, with or without a kind).
 - Flat Psych charts: `notes.normal` / `notes.hard` / ... arrays of `{t, d, l, k}` where `d` 0-3 is the player side and 4-7 the opponent side. Legacy section charts (`song.notes[].sectionNotes` with `mustHitSection`) are also read.
 - `AnimLib.Chart.Find(name, difficulty)` looks in `UhhhhhhReanim/Content/Anims/`, `.../Unknown/`, `.../Content/` (case-insensitive, normalized name match).
 - `.json` entries in a moveset's `m.Assets` download from this repo's `content/` folder into `UhhhhhhReanim/Content/Anims/`, and a missing `.json` no longer blocks `AssetEnsure`.
@@ -47,6 +47,17 @@ All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in 
 - `attack.anim`, `box attack.anim`, the box anims and the dodge anims stay out of `m.Assets`, so a missing one can never block the moveset from starting.
 - The song drop-down is a `ScrollingFrame`: it shows at most 6 rows (flips above the song bar when there is not enough room below, clamps to the screen width) and scrolls through all ten songs, opening scrolled to the selected one. That is the iPhone SE fix - the old fixed-height list ran off the top of a short screen.
 - `.github/patch_box.py` applies the box anims / attack anim / scrolling drop-down during the `chart-build` workflow, `.github/patch_boxattack.py` adds `box attack.anim`, and `.github/make_box_test.py` is the box test harness.
+
+## Opponent block anims + alt notes (box songs)
+
+`modules/silly_billy.lua`, Bot Play, only on the three `BOX_SONGS` (`boxing match`, `ballin`, `sporting reanim`):
+
+- Every opponent-side note in the chart is a block cue: `AnimLib.Chart` now keeps every opponent note (kind or not) in `chart.opps` (`{time, col, kind}`), and `buildBlockTimes` drops the ones that are dodge cues (`left`/`right` marks, kinds containing `dodge`) and the ones that collide (within 5 ms) with a player alt note.
+- On a block cue the player plays a block anim: `box block.anim` (also `boy box block.anim` / `block.anim`), or three variants `box block 1.anim` / `box block 2.anim` / `box block 3.anim` picked at random per cue. Same loose name matching as the other box anims. The block holds for its clip length (clamped 150-800 ms).
+- Priority when cues collide: dodge > alt note > block. A dodge at the same time (or a running dodge hold) wins and drops the block cue, and a block never plays while locked. A player note during a block hold interrupts it and plays normally - the block is the bottom priority, so it never skips a player note.
+- Alt notes (note kinds containing `alt`, either side) play the reanimated boy anim straight for their column (`reanimated left/right/up/down.anim`) - no box override and no 40% roll. An alt-kind opponent cue plays the alt anim instead of a block. Held alt notes loop their reanim anim for the sustain.
+- The status label gets `+ N blocks (K anims)`, or `(block anim missing: box block.anim / box block 1-3.anim)` when none loaded; missing block anims only warn and the cues are consumed with nothing played.
+- `.github/patch_block.py` applies the block/alt logic (module + `chart.opps` in `source/reanim.lua`); `.github/make_block_test.py` is the test harness.
 
 ## Files
 
