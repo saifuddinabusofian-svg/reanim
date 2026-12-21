@@ -1,0 +1,9 @@
+keys: ['version', 'scrollSpeed', 'events', 'notes', 'generatedBy']
+scrollSpeed: {"erect": 2.8, "nightmare": 3}
+generatedBy: Friday Night Funkin' - v0.8.4
+song: null
+notes[normal]: 1175 | kinds {'None': 1175}
+notes[hard]: 1175 | kinds {'None': 1175}
+notes[erect]: 995 | kinds {'None': 945, 'noanim': 50}
+notes[nightmare]: 1119 | kinds {'None': 1070, 'noanim': 49}
+events: 228 | names {'FocusCamera': 71, 'ZoomCamera': 119, 'SetCameraBop': 1, 'ScrollSpeed': 8, 'sawKB': 27, 'PlayAnimation': 2}
