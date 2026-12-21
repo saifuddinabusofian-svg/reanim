@@ -7867,23 +7867,26 @@ do
 				fromSections(root.notes)
 			else
 				local list = root.notes[difficulty]
-				if type(list) ~= "table" then
+				if type(list) ~= "table" or #list == 0 then
+					list = nil
 					for _, key in ipairs({"normal", "hard", "easy", "default"}) do
-						if type(root.notes[key]) == "table" then
-							list = root.notes[key]
+						local cand = root.notes[key]
+						if type(cand) == "table" and #cand > 0 then
+							list = cand
 							break
 						end
 					end
 				end
-				if type(list) ~= "table" then
+				if type(list) ~= "table" or #list == 0 then
+					list = nil
 					for _, v in pairs(root.notes) do
-						if type(v) == "table" and type(v[1]) == "table" and (v[1].t ~= nil or v[1].d ~= nil) then
+						if type(v) == "table" and #v > 0 and type(v[1]) == "table" and (v[1].t ~= nil or v[1].d ~= nil) then
 							list = v
 							break
 						end
 					end
 				end
-				if type(list) == "table" then
+				if type(list) == "table" and #list > 0 then
 					fromFlat(list)
 				end
 			end
