@@ -36,23 +36,24 @@ def blk(rel, indent):
 
 
 def ins_after(lines, i, rel):
-    ind0 = ind(lines[i])
-    lines[i + 1:i + 1] = blk(rel, ind0)
+    lines[i + 1:i + 1] = blk(rel, ind(lines[i]))
 
 
 def ins_before(lines, i, rel):
-    ind0 = ind(lines[i])
-    lines[i:i] = blk(rel, ind0)
+    lines[i:i] = blk(rel, ind(lines[i]))
+
+
+def ins_after_idx(lines, j, rel):
+    lines[j + 1:j + 1] = blk(rel, ind(lines[j]))
 
 
 def rep(lines, i, n, rel):
-    ind0 = ind(lines[i])
-    lines[i:i + n] = blk(rel, ind0)
+    lines[i:i + n] = blk(rel, ind(lines[i]))
 
 
 # ---- reanim.lua: every opponent-side note exposed as chart.opps ----------
-R = reanim_path.read_text(encoding="utf-8").split("\n")
-if "chart.opps" in "\n".join(R):
+R = reanim_path.read_text(encoding="utf-8").split(chr(10))
+if "chart.opps" in chr(10).join(R):
     print("reanim.lua: chart opps already applied")
 else:
     i = eq(R, "local function push(t, d, l, k)", "opps")
@@ -77,6 +78,7 @@ else:
         "\t\tmark(n[1], raw, n[4])",
         "\tend",
         "\topp(n[1], raw, n[4])",
+        "end",
     ])
 
     i = eq(R, "chart.marks = marks", "opps sort")
@@ -90,32 +92,32 @@ else:
         "chart.opps = opps",
     ])
 
-    reanim_path.write_text("\n".join(R), encoding="utf-8")
-    print("reanim.lua: chart opps added (%d chars)" % len("\n".join(R)))
+    reanim_path.write_text(chr(10).join(R), encoding="utf-8")
+    print("reanim.lua: chart opps added (%d chars)" % len(chr(10).join(R)))
 
 
 # ---- silly_billy.lua: block anims, alt notes, priority -------------------
-B = mod_path.read_text(encoding="utf-8").split("\n")
-if ">>> SBBlock >>>" in "\n".join(B):
+B = mod_path.read_text(encoding="utf-8").split(chr(10))
+if ">>> SBBlock >>>" in chr(10).join(B):
     print("silly_billy: block patch already applied")
 else:
     i = sub(B, 'boxattack = "box attack.anim"', "assets")
-    ins_after(B, i, ['block = "box block.anim", -- Bot Play opponent block anim (box songs)'])
+    ins_after(B, i, ['block = "box block.anim", -- Bot Play opponent block anims (box songs)'])
 
     i = eq(B, "boxattack = { boxattack = true },", "keys")
     ins_after(B, i, [
-        "block  = { boxblock = true, boyboxblock = true },",
-        "block1 = { boxblock1 = true },",
-        "block2 = { boxblock2 = true },",
-        "block3 = { boxblock3 = true },",
+        "block  = { block = true, boxblock = true, boyboxblock = true },",
+        "block1 = { block1 = true, boxblock1 = true },",
+        "block2 = { block2 = true, boxblock2 = true },",
+        "block3 = { block3 = true, boxblock3 = true },",
     ])
 
     i = sub(B, "boxattack = { ASSETS.boxattack", "files")
     ins_after(B, i, [
-        'block  = { ASSETS.block, "boy box block.anim" },',
-        'block1 = { "box block 1.anim" },',
-        'block2 = { "box block 2.anim" },',
-        'block3 = { "box block 3.anim" },',
+        'block  = { ASSETS.block, "boy box block.anim", "block.anim" },',
+        'block1 = { "box block 1.anim", "block 1.anim" },',
+        'block2 = { "box block 2.anim", "block 2.anim" },',
+        'block3 = { "box block 3.anim", "block 3.anim" },',
     ])
 
     i = eq(B, "local animBoxAttack = nil", "locals")
@@ -151,19 +153,31 @@ else:
         "\t\tend",
         "\t\treturn false",
         "\tend",
-        "\tlocal times = {}",
+        "\tlocal raw = {}",
         "\tfor _, m in ipairs(opps or {}) do",
         "\t\tif type(m) == \"table\" and type(m.time) == \"number\" then",
-        "\t\t\tif not (hasDodgeWord(m.kind) or markIsDodge(m.kind) or attackKind(m.kind)) then",
-        "\t\t\t\ttimes[#times + 1] = m.time",
+        "\t\t\tif not (hasDodgeWord(m.kind) or markIsDodge(m.kind)) then",
+        "\t\t\t\traw[#raw + 1] = m",
         "\t\t\tend",
         "\t\tend",
         "\tend",
-        "\ttable.sort(times, function(a, b) return a < b end)",
+        "\ttable.sort(raw, function(a, b)",
+        "\t\tif a.time == b.time then return a.col < b.col end",
+        "\t\treturn a.time < b.time",
+        "\tend)",
         "\tlocal out = {}",
-        "\tfor _, t in ipairs(times) do",
-        "\t\tif not altNear(t) and (#out == 0 or out[#out] ~= t) then",
-        "\t\t\tout[#out + 1] = t",
+        "\tfor _, m in ipairs(raw) do",
+        "\t\tlocal t = m.time",
+        "\t\tif not altNear(t) then",
+        "\t\t\tlocal last = out[#out]",
+        "\t\t\tif last and last.time == t then",
+        "\t\t\t\tif altKind(m.kind) then",
+        "\t\t\t\t\tlast.kind = m.kind",
+        "\t\t\t\t\tlast.col = m.col",
+        "\t\t\t\tend",
+        "\t\t\telse",
+        "\t\t\t\tout[#out + 1] = { time = t, col = m.col, kind = m.kind }",
+        "\t\t\tend",
         "\t\tend",
         "\tend",
         "\treturn out",
@@ -188,8 +202,7 @@ else:
     ])
 
     i = eq2(B, "botDodgeIndex = 1", "botRelease()", "botstart reset")
-    ind0 = ind(B[i])
-    B[i + 1:i + 1] = blk(["botBlocks = nil", "botBlockIndex = 1"], ind0)
+    ins_after_idx(B, i + 1, ["botBlocks = nil", "botBlockIndex = 1"])
 
     i = eq(B, "playMusic(song.file)", "botstart label")
     ins_before(B, i, [
@@ -203,9 +216,8 @@ else:
         "end",
     ])
 
-    i = eq2(B, 'botDodgeIndex = 1', 'setState("idle")', "botplay off")
-    ind0 = ind(B[i])
-    B[i + 1:i + 1] = blk(["botBlocks = nil", "botBlockIndex = 1"], ind0)
+    i = eq2(B, "botDodgeIndex = 1", 'setState("idle")', "botplay off")
+    ins_after_idx(B, i + 1, ["botBlocks = nil", "botBlockIndex = 1"])
 
     i = sub(B, 'animBoxAttack = findBoxAnim("boxattack")', "init load")
     ins_after(B, i, [
@@ -223,66 +235,61 @@ else:
     ])
 
     i = eq2(B, "if a then table.insert(allAnims, a) end", "end", "allanims")
-    j = i + 1
-    ind0 = ind(B[j])
-    B[j + 1:j + 1] = blk([
+    ins_after_idx(B, i + 1, [
         "for _, a in ipairs(animBlock) do",
         "\tif a then table.insert(allAnims, a) end",
         "end",
-    ], ind0)
+    ])
 
     i = eq2(B, "botIndex = 1", "botDodgeIndex = 1", "loop reset")
-    ind0 = ind(B[i])
-    B[i + 1:i + 1] = blk(["botBlockIndex = 1"], ind0)
+    ins_after_idx(B, i + 1, ["botBlockIndex = 1"])
 
     i = eq(B, "while botIndex <= #botNotes and botNotes[botIndex].time <= nowMs do", "block loop")
     ins_before(B, i, [
         "-- opponent block (box songs): an opponent note makes the player play a",
         "-- block anim; same timestamp priority: dodge > alt note > block",
         "if botBlocks and #botBlocks > 0 then",
-        "\tlocal bDue = false",
-        "\twhile botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex] do",
+        "\tlocal bAlt, bBlock = nil, false",
+        "\twhile botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex].time do",
+        "\t\tlocal e = botBlocks[botBlockIndex]",
         "\t\tbotBlockIndex = botBlockIndex + 1",
-        "\t\tbDue = true",
+        "\t\tif altKind(e.kind) then",
+        "\t\t\tbAlt = e",
+        "\t\telse",
+        "\t\t\tbBlock = true",
+        "\t\tend",
         "\tend",
-        "\tif bDue then",
+        "\tif not locked and (bAlt or bBlock) then",
         "\t\tlocal ba = nil",
-        "\t\tif animBlock and #animBlock > 0 then",
+        "\t\tif bAlt then",
+        "\t\t\tlocal bDir = NOTE_DIRS[bAlt.col + 1]",
+        "\t\t\tif bDir and animReanim then ba = animReanim[bDir] end",
+        "\t\tend",
+        "\t\tif not ba and animBlock and #animBlock > 0 then",
         "\t\t\tif #animBlock == 1 then",
         "\t\t\t\tba = animBlock[1]",
         "\t\t\telse",
         "\t\t\t\tba = animBlock[math.random(#animBlock)]",
         "\t\t\tend",
         "\t\tend",
-        "\t\tif ba and not locked then",
+        "\t\tif ba then",
         "\t\t\tforcePlay(ba, true)",
         "\t\t\tlocked = true",
         "\t\t\tlockedAnim = ba",
         "\t\t\tlockedAnim.looped = false",
-        "\t\t\tlocal hold = 400",
-        "\t\t\tlocal okLen, len = pcall(function()",
+        "\t\t\tlocal bHold = 400",
+        "\t\t\tlocal bOk, bLen = pcall(function()",
         "\t\t\t\tlocal tr = ba.track",
         "\t\t\t\treturn tr and (tr.Time or tr.Duration or tr.time)",
         "\t\t\tend)",
-        "\t\t\tif okLen and type(len) == \"number\" and len > 0 then",
-        "\t\t\t\thold = math.clamp(len * 1000, 150, 800)",
+        "\t\t\tif bOk and type(bLen) == \"number\" and bLen > 0 then",
+        "\t\t\t\tbHold = math.clamp(bLen * 1000, 150, 800)",
         "\t\t\tend",
-        "\t\t\tbotHoldUntil = nowMs + hold",
+        "\t\t\tbotHoldUntil = nowMs + bHold",
         "\t\tend",
         "\tend",
         "end",
         "",
-    ])
-
-    i = eq(B, "if not (locked and (lockedAnim == animDodge or lockedAnim == animDodge2)) then", "skip")
-    rep(B, i, 1, [
-        "local skipNote = locked and (lockedAnim == animDodge or lockedAnim == animDodge2)",
-        "if not skipNote and locked and lockedAnim and animBlock then",
-        "\tfor _, b in ipairs(animBlock) do",
-        "\t\tif b == lockedAnim then skipNote = true; break end",
-        "\tend",
-        "end",
-        "if not skipNote then",
     ])
 
     i = eq(B, "local dir = NOTE_DIRS[n.col + 1]", "alt note")
@@ -299,7 +306,7 @@ else:
         "\t\taltAnim = animReanim[dir]",
         "\tend",
         "\tif altAnim then",
-        "\t\t-- alt note: the reanimated boy anim straight (no box override)",
+        "\t\t-- alt note: the reanimated boy anim straight (no box / reanimated roll)",
         "\t\tstate = dir",
         "\t\tpressDir = dir",
         "\t\tpressTime = os.clock()",
@@ -312,14 +319,13 @@ else:
     ])
 
     i = eq2(B, "animBoxAttack = nil", "animReanim = {}", "destroy")
-    ins_after(B, i, ["animBlock = {}"])
+    ins_after_idx(B, i, ["animBlock = {}"])
 
     hits = [k for k, l in enumerate(B) if l.strip() == "botDodges = nil; botDodgeIndex = 1"]
     if len(hits) != 2:
         sys.exit("block anchor reset lines: found %d" % len(hits))
     for k in reversed(hits):
-        ind0 = ind(B[k])
-        B[k + 1:k + 1] = [ind0 + "botBlocks = nil; botBlockIndex = 1"]
+        ins_after_idx(B, k, ["botBlocks = nil; botBlockIndex = 1"])
 
-    mod_path.write_text("\n".join(B), encoding="utf-8")
-    print("silly_billy: block anims + alt notes added (%d bytes)" % len("\n".join(B).encode("utf-8")))
+    mod_path.write_text(chr(10).join(B), encoding="utf-8")
+    print("silly_billy: block anims + alt notes added (%d bytes)" % len(chr(10).join(B).encode("utf-8")))
