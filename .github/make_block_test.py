@@ -158,6 +158,8 @@ local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, no
 local NOTE_DIRS = { "left", "down", "up", "right" }
 local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
 local log = {}
+local __boxSong = false
+local function boxSongActive() return __boxSong end
 local function botRelease()
 	if locked then
 		locked = false
@@ -197,6 +199,7 @@ local function resetRun(notes, dodges, blocks)
 	animDodge2 = { name = "DodgeAnim2", looped = false }
 	animAttack = { name = "AttackAnim", looped = false }
 	animBoxAttack = { name = "BoxAttackAnim", looped = false }
+	__boxSong = false
 	locked = false
 	lockedAnim = nil
 	botHoldUntil = nil
@@ -290,6 +293,7 @@ ok(#l == 1 and l[1] == "play:Block1" and botHoldUntil == 600, "one block anim ->
 
 -- 13. player punch note on a box song wins over a block at the same time
 resetRun({ { time = 200, col = 0, kind = "Blue Serious Punch" } }, {}, { { time = 200, col = 1, kind = "Orange Normal Punch" } })
+__boxSong = true
 l = botTick(200)
 ok(#l == 2 and (l[1] == "play:Block1" or l[1] == "play:Block2") and l[2] == "play:BoxAttackAnim", "player punch note wins over the block at the same time")
 
