@@ -7888,7 +7888,7 @@ do
 					local et = tonumber(ev.t or ev.time or ev[1])
 					local en = ev.e or ev.name or ev.event or ev[2]
 					if et ~= nil and type(en) == "string" then
-						chart.events[#chart.events + 1] = { time = et, name = en }
+						chart.events[#chart.events + 1] = { time = et, name = en, value = ev.v or ev.value or ev[3] }
 					end
 				end
 			end

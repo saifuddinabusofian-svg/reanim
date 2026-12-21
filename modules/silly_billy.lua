@@ -334,6 +334,67 @@ local function markIsDodge(k)
 	return s == "left" or s == "right" or s:find("dodge", 1, true) ~= nil
 end
 
+-- QT: Rewired sawblade attack (chart event "sawKB"): the dodge lands when the
+-- saw hits - 2 beats after the event; num_sawblades 2 strikes twice (2 and 3
+-- beats), 3 twice more (4 and 5 beats). Beat lengths come from the chart's
+-- metadata: obliterated is 152 bpm, then 160 bpm from 131052.63 ms.
+local SAW_BPM_CHANGES = {
+	["obliterated-chart-erect"] = { { 0, 152 }, { 131052.63, 160 } },
+}
+
+local function sawIsDodge(k)
+	return tostring(k or ""):lower() == "sawkb"
+end
+
+local function sawCount(v)
+	local n = v
+	if type(v) == "table" then
+		n = v.num_sawblades or v.numSawblades or v.count or v[1]
+	end
+	if type(n) == "string" then
+		local s = n:lower()
+		if s == "single" then return 1 end
+		if s == "double" then return 2 end
+		if s == "triple" then return 3 end
+		n = tonumber(n)
+	end
+	n = tonumber(n)
+	if not n then return 1 end
+	return math.floor(n)
+end
+
+local function sawBeatMs(key, t)
+	local changes = SAW_BPM_CHANGES[key]
+	if not changes then return nil end
+	local bpm = changes[1][2]
+	for _, c in ipairs(changes) do
+		if t >= c[1] then bpm = c[2] end
+	end
+	if not bpm or bpm <= 0 then return nil end
+	return 60000 / bpm
+end
+
+local function sawDodgeTimes(song, ev)
+	local out = {}
+	local t = tonumber(ev and ev.time)
+	if not t then return out end
+	local beat = sawBeatMs(chartDodgeKey(song), t)
+	if not beat then return out end
+	local n = sawCount(ev.value)
+	local beats
+	if n >= 3 then
+		beats = { 4, 5 }
+	elseif n == 2 then
+		beats = { 2, 3 }
+	else
+		beats = { 2 }
+	end
+	for _, b in ipairs(beats) do
+		out[#out + 1] = t + b * beat
+	end
+	return out
+end
+
 local function buildDodgeTimes(song, notes, events, marks)
 	local times = {}
 	for _, n in ipairs(notes or {}) do
@@ -347,8 +408,14 @@ local function buildDodgeTimes(song, notes, events, marks)
 		end
 	end
 	for _, ev in ipairs(events or {}) do
-		if type(ev) == "table" and hasDodgeWord(ev.name) then
-			table.insert(times, ev.time)
+		if type(ev) == "table" then
+			if hasDodgeWord(ev.name) then
+				table.insert(times, ev.time)
+			elseif sawIsDodge(ev.name) then
+				for _, st in ipairs(sawDodgeTimes(song, ev)) do
+					table.insert(times, st)
+				end
+			end
 		end
 	end
 	if #times == 0 then
