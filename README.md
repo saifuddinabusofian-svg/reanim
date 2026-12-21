@@ -8,7 +8,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/saifuddinabusofian-sv
 
 ## Built-in FNF chart support (`AnimLib.Chart`)
 
-- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes; `chart.events` = event names/times; `chart.marks` = opponent-side typed notes `{time, col, kind}`).
+- `AnimLib.Chart.Parse(text, difficulty)` / `AnimLib.Chart.FromFile(path, difficulty)` / `AnimLib.Chart.FromTable(data, difficulty)` -> `chart` (`chart.notes` = sorted list of `{time, col, sustain, kind}` for the player notes; `chart.events` = event names/times/values (`{time, name, value}`); `chart.marks` = opponent-side typed notes `{time, col, kind}`).
 - Flat Psych charts: `notes.normal` / `notes.hard` / ... arrays of `{t, d, l, k}` where `d` 0-3 is the player side and 4-7 the opponent side. Legacy section charts (`song.notes[].sectionNotes` with `mustHitSection`) are also read.
 - `AnimLib.Chart.Find(name, difficulty)` looks in `UhhhhhhReanim/Content/Anims/`, `.../Unknown/`, `.../Content/` (case-insensitive, normalized name match).
 - `.json` entries in a moveset's `m.Assets` download from this repo's `content/` folder into `UhhhhhhReanim/Content/Anims/`, and a missing `.json` no longer blocks `AssetEnsure`.
@@ -34,6 +34,7 @@ All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in 
 
 `modules/silly_billy.lua` fires a dodge anim in Bot Play at each dodge time from the chart: a note/event whose kind contains `dodge`, or an opponent-side typed note (`d` 4-7 with kind `left`/`right` - that is how `im-ballin-bro.json` marks its dodge cues: 79 marks, 77 unique times, 23.38 s to 26.79 s). `AnimLib.Chart` keeps those in `chart.marks`; plain `normal` opponent kinds are ignored. `sporting-hard-reanim.json` marks its dodge mechanic with `dodge note` kinds on both sides (106 player notes + 106 opponent marks = 212 unique dodge times, 38.4 s to 140.7 s); `glitcher-hard.json` has none (its `bf note`, `gf note`, `whit note`, `carol note`, `drone note` player notes and `hex note` opponent marks are not dodge cues), so no dodges fire on glitcher. When a chart has none, the ballin schedule is the fallback. Every dodge time plays `dodge.anim` (or `boy dodge.anim`), with a 50% roll of `dodge_2.anim` instead (`DODGE_CHANCE = 0.5`) - the two dodge anims each have their own hold length from their track. If only one of the two files exists, every dodge uses that one; if neither exists the dodge is skipped and the chart notes keep playing.
 
+`obliterated-chart-erect.json` (the v-slice one) has no dodge notes - its dodge is QT: Rewired's sawblade attack: 27 `sawKB` events (17 single saw, 10 double saws), each with `num_sawblades`. The dodge lands when the saw hits, 2 beats after the event (double: 2 and 3 beats; triple: 4 and 5), using the chart's bpm (152, then 160 from 131052.63 ms) - 37 dodge times, first at 11842.11 ms, last at 188802.63 ms. `source/reanim.lua` keeps each event's value (`chart.events[].value`) so `num_sawblades` reaches the module.
 
 ## Box anims, attack anim + scrolling song list
 
