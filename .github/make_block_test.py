@@ -226,21 +226,21 @@ l = botTick(200 + wantHold)
 ok(#l == 1 and l[1] == "state:idle" and locked == false, "block hold ends -> idle")
 
 -- 3. a player note interrupts the block hold instead of being skipped
-resetRun({ { time = 300, col = 1 } }, {}, { { time = 200, col = 0 } })
+resetRun({ { time = 300, col = 1, sustain = 0 } }, {}, { { time = 200, col = 0 } })
 botTick(200)
 l = botTick(300)
 ok(#l == 1 and l[1] == "state:down", "player note interrupts the block hold (block is bottom priority)")
 ok(locked == false, "the interrupting note does not stay locked")
 
 -- 4. alt note plays the reanimated boy anim straight (no box override, no roll)
-resetRun({ { time = 100, col = 0, kind = "alt note" } }, {}, {})
+resetRun({ { time = 100, col = 0, kind = "alt note", sustain = 0 } }, {}, {})
 l = botTick(100)
 ok(#l == 1 and l[1] == "play:ReLeft", "alt note -> reanimated boy anim")
 ok(pressAnim and pressAnim.name == "ReLeft", "alt note sets the reanim anim as pressAnim")
 
 -- 5. alt note at the same time as an opponent note: alt fires, block does not
 local blkTimes = buildBlockTimes({ { time = 300, col = 0, kind = "alt note" } }, { { time = 300, col = 2 } })
-resetRun({ { time = 300, col = 0, kind = "alt note" } }, {}, blkTimes)
+resetRun({ { time = 300, col = 0, kind = "alt note", sustain = 0 } }, {}, blkTimes)
 l = botTick(300)
 ok(#l == 1 and l[1] == "play:ReLeft", "same timestamp: alt note wins, block dropped")
 
@@ -292,7 +292,7 @@ l = botTick(200)
 ok(#l == 1 and l[1] == "play:Block1" and botHoldUntil == 600, "one block anim -> Block1 with a 400 ms hold")
 
 -- 13. player punch note on a box song wins over a block at the same time
-resetRun({ { time = 200, col = 0, kind = "Blue Serious Punch" } }, {}, { { time = 200, col = 1, kind = "Orange Normal Punch" } })
+resetRun({ { time = 200, col = 0, kind = "Blue Serious Punch", sustain = 0 } }, {}, { { time = 200, col = 1, kind = "Orange Normal Punch" } })
 __boxSong = true
 l = botTick(200)
 ok(#l == 2 and (l[1] == "play:Block1" or l[1] == "play:Block2") and l[2] == "play:BoxAttackAnim", "player punch note wins over the block at the same time")
