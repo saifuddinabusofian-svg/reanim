@@ -530,6 +530,27 @@ local function buildBlockTimes(notes, opps)
 end
 -- <<< SBBlock <<<
 
+-- >>> SBClick >>>
+-- chart note kinds the player does not click (ghost notes): Bot Play skips
+-- them entirely — no anim, no press, no interrupt of a held note.
+-- no:   bluebone, fire, ink, blackdeath, tunnelink, tunneldeath
+-- click: orangebone, parry, tunnelnormal (and every kind not listed above)
+local NO_CLICK_KINDS = {
+	bluebone = true,
+	fire = true,
+	ink = true,
+	blackdeath = true,
+	tunnelink = true,
+	tunneldeath = true,
+}
+
+local function noClickKind(k)
+	local s = tostring(k or ""):lower():gsub("[%s_%-]", "")
+	if s == "" then return false end
+	return NO_CLICK_KINDS[s] == true
+end
+-- <<< SBClick <<<
+
 local function playMusic(fileName)
 	if not fileName or fileName == "" then return false end
 	local ok, err = pcall(function()
@@ -597,15 +618,27 @@ local function botStart()
 		warn("[SillyBilly] bot play: " .. info)
 		return nil, info
 	end
-	botNotes = notes
 	botDodges = buildDodgeTimes(song, notes, events, marks)
 	botBlocks = nil
 	botBlockIndex = 1
 	if boxSongActive() then
 		botBlocks = buildBlockTimes(notes, opps)
 	end
+	local clicked, skipped = {}, 0
+	for _, n in ipairs(notes) do
+		if type(n) == "table" and noClickKind(n.kind) then
+			skipped = skipped + 1
+		else
+			clicked[#clicked + 1] = n
+		end
+	end
+	notes = clicked
+	botNotes = notes
 	botDodgeIndex = 1
 	local dodgeCount = #botDodges
+	if skipped > 0 then
+		info = tostring(info) .. " - " .. skipped .. " no-click"
+	end
 	if dodgeCount > 0 then
 		if animDodge or animDodge2 then
 			local which
