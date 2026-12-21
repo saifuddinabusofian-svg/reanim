@@ -78,7 +78,6 @@ else:
         "\t\tmark(n[1], raw, n[4])",
         "\tend",
         "\topp(n[1], raw, n[4])",
-        "end",
     ])
 
     i = eq(R, "chart.marks = marks", "opps sort")
