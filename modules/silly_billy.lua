@@ -22,6 +22,7 @@ local ASSETS = {
 	dodge2 = "dodge_2.anim", -- Bot Play second dodge anim (50% pick)
 	attack = "attack.anim", -- Bot Play attack anim (punch notes)
 	boxattack = "box attack.anim", -- Bot Play attack anim while a box song is on
+	block = "box block.anim", -- Bot Play opponent block anims (box songs)
 	box = {
 		idle  = "idle box.anim",
 		up    = "box UP.anim",
@@ -50,6 +51,10 @@ local DODGE_ANIMS_2 = { ASSETS.dodge2, "boy dodge 2.anim" }
 local BOX_ANIM_KEYS = {
 	attack = { attack = true, boyattack = true },
 	boxattack = { boxattack = true },
+	block  = { block = true, boxblock = true, boyboxblock = true },
+	block1 = { block1 = true, boxblock1 = true },
+	block2 = { block2 = true, boxblock2 = true },
+	block3 = { block3 = true, boxblock3 = true },
 	idle   = { idlebox = true, boxidle = true },
 	up     = { boxup = true },
 	down   = { boxdown = true },
@@ -59,6 +64,10 @@ local BOX_ANIM_KEYS = {
 local BOX_ANIM_FILES = {
 	attack = { ASSETS.attack, "boy attack.anim" },
 	boxattack = { ASSETS.boxattack, "boy box attack.anim" },
+	block  = { ASSETS.block, "boy box block.anim", "block.anim" },
+	block1 = { "box block 1.anim", "block 1.anim" },
+	block2 = { "box block 2.anim", "block 2.anim" },
+	block3 = { "box block 3.anim", "block 3.anim" },
 	idle   = { ASSETS.box.idle, "box idle.anim" },
 	up     = { ASSETS.box.up },
 	down   = { ASSETS.box.down },
@@ -136,6 +145,7 @@ local animDodge = nil
 local animDodge2 = nil
 local animAttack = nil
 local animBoxAttack = nil
+local animBlock = {}
 local animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 local animReanim = {}
 
@@ -174,6 +184,8 @@ local botDodges     = nil
 local botDodgeIndex = 1
 local dodgeHoldMs   = 400
 local dodgeHoldMs2  = 400
+local botBlocks     = nil
+local botBlockIndex = 1
 
 -- ── GUI ──────────────────────────────────────────────────────────────────
 local guiRef = nil
@@ -295,7 +307,7 @@ local function loadChart(song)
 	local lastErr = nil
 	for _, name in ipairs(names) do
 		local chart, info = AnimLib.Chart.Find(name)
-		if chart then return chart.notes, info, chart.events, chart.marks end
+		if chart then return chart.notes, info, chart.events, chart.marks, chart.opps end
 		lastErr = info
 	end
 	return nil, lastErr or "chart not found"
@@ -457,6 +469,62 @@ local function attackKind(k)
 end
 -- <<< SBAttack <<<
 
+-- >>> SBBlock >>>
+-- opponent block (box songs): every opponent-side chart note makes the
+-- player play a block anim (box block.anim, or box block 1/2/3.anim
+-- picked at random). same timestamp priority: dodge > alt note > block
+local function altKind(k)
+	local s = tostring(k or ""):lower()
+	if s == "" then return false end
+	return s:find("alt", 1, true) ~= nil
+end
+
+local function buildBlockTimes(notes, opps)
+	local altTimes = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and altKind(n.kind) and type(n.time) == "number" then
+			altTimes[#altTimes + 1] = n.time
+		end
+	end
+	table.sort(altTimes)
+	local function altNear(t)
+		for _, at in ipairs(altTimes) do
+			if math.abs(at - t) <= 5 then return true end
+			if at > t + 5 then break end
+		end
+		return false
+	end
+	local raw = {}
+	for _, m in ipairs(opps or {}) do
+		if type(m) == "table" and type(m.time) == "number" then
+			if not (hasDodgeWord(m.kind) or markIsDodge(m.kind)) then
+				raw[#raw + 1] = m
+			end
+		end
+	end
+	table.sort(raw, function(a, b)
+		if a.time == b.time then return a.col < b.col end
+		return a.time < b.time
+	end)
+	local out = {}
+	for _, m in ipairs(raw) do
+		local t = m.time
+		if not altNear(t) then
+			local last = out[#out]
+			if last and last.time == t then
+				if altKind(m.kind) then
+					last.kind = m.kind
+					last.col = m.col
+				end
+			else
+				out[#out + 1] = { time = t, col = m.col, kind = m.kind }
+			end
+		end
+	end
+	return out
+end
+-- <<< SBBlock <<<
+
 local function playMusic(fileName)
 	if not fileName or fileName == "" then return false end
 	local ok, err = pcall(function()
@@ -511,8 +579,10 @@ local function botStart()
 	botDodges = nil
 	botDodgeIndex = 1
 	botRelease()
+	botBlocks = nil
+	botBlockIndex = 1
 	local song = SONGS[currentSong]
-	local notes, info, events, marks = loadChart(song)
+	local notes, info, events, marks, opps = loadChart(song)
 	if not notes then
 		warn("[SillyBilly] bot play: " .. tostring(info))
 		return nil, info
@@ -524,6 +594,11 @@ local function botStart()
 	end
 	botNotes = notes
 	botDodges = buildDodgeTimes(song, notes, events, marks)
+	botBlocks = nil
+	botBlockIndex = 1
+	if boxSongActive() then
+		botBlocks = buildBlockTimes(notes, opps)
+	end
 	botDodgeIndex = 1
 	local dodgeCount = #botDodges
 	if dodgeCount > 0 then
@@ -549,6 +624,14 @@ local function botStart()
 		else
 			info = tostring(info) .. " (box anims missing: " .. ASSETS.box.idle .. " / box UP/Down/Left/Right)"
 			warn("[SillyBilly] box anims not found (" .. ASSETS.box.idle .. " / box UP.anim / box Down.anim / box Left.anim / box Right.anim)")
+		end
+	end
+	if botBlocks and #botBlocks > 0 then
+		if #animBlock > 0 then
+			info = tostring(info) .. " + " .. #botBlocks .. " blocks (" .. #animBlock .. " anims)"
+		else
+			info = tostring(info) .. " (block anim missing: " .. ASSETS.block .. " / box block 1-3.anim)"
+			warn("[SillyBilly] block anims not found (" .. ASSETS.block .. " / box block 1-3.anim)")
 		end
 	end
 	playMusic(song.file)
@@ -582,6 +665,8 @@ local function setBotPlay(on)
 		botDodges = nil
 		botDodgeIndex = 1
 		setState("idle")
+		botBlocks = nil
+		botBlockIndex = 1
 		setBotStatus("", false)
 	end
 	updateBotBtn()
@@ -718,6 +803,17 @@ m.Init = function(figure)
 	end
 	animAttack = findBoxAnim("attack")
 	animBoxAttack = findBoxAnim("boxattack")
+	animBlock = {}
+	for _, slot in ipairs({ "block", "block1", "block2", "block3" }) do
+		local a = findBoxAnim(slot)
+		if a and a.track then
+			local dup = false
+			for _, b in ipairs(animBlock) do
+				if b == a then dup = true end
+			end
+			if not dup then table.insert(animBlock, a) end
+		end
+	end
 	animBox.idle  = findBoxAnim("idle")
 	animBox.up    = findBoxAnim("up")
 	animBox.down  = findBoxAnim("down")
@@ -731,6 +827,9 @@ m.Init = function(figure)
 		animDodge, animDodge2,
 		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack,
 	}) do
+		if a then table.insert(allAnims, a) end
+	end
+	for _, a in ipairs(animBlock) do
 		if a then table.insert(allAnims, a) end
 	end
 
@@ -763,6 +862,7 @@ m.Init = function(figure)
 	locked = false; lockedAnim = nil
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
 	botDodges = nil; botDodgeIndex = 1
+	botBlocks = nil; botBlockIndex = 1
 
 	playMusic(SONGS[currentSong].file)
 
@@ -1093,6 +1193,7 @@ m.Update = function(dt, figure)
 			botRelease()
 			botIndex = 1
 			botDodgeIndex = 1
+			botBlockIndex = 1
 		end
 		botLastMs = nowMs
 
@@ -1123,6 +1224,50 @@ m.Update = function(dt, figure)
 			setState("idle")
 		end
 
+		-- opponent block (box songs): an opponent note makes the player play a
+		-- block anim; same timestamp priority: dodge > alt note > block
+		if botBlocks and #botBlocks > 0 then
+			local bAlt, bBlock = nil, false
+			while botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex].time do
+				local e = botBlocks[botBlockIndex]
+				botBlockIndex = botBlockIndex + 1
+				if altKind(e.kind) then
+					bAlt = e
+				else
+					bBlock = true
+				end
+			end
+			if not locked and (bAlt or bBlock) then
+				local ba = nil
+				if bAlt then
+					local bDir = NOTE_DIRS[bAlt.col + 1]
+					if bDir and animReanim then ba = animReanim[bDir] end
+				end
+				if not ba and animBlock and #animBlock > 0 then
+					if #animBlock == 1 then
+						ba = animBlock[1]
+					else
+						ba = animBlock[math.random(#animBlock)]
+					end
+				end
+				if ba then
+					forcePlay(ba, true)
+					locked = true
+					lockedAnim = ba
+					lockedAnim.looped = false
+					local bHold = 400
+					local bOk, bLen = pcall(function()
+						local tr = ba.track
+						return tr and (tr.Time or tr.Duration or tr.time)
+					end)
+					if bOk and type(bLen) == "number" and bLen > 0 then
+						bHold = math.clamp(bLen * 1000, 150, 800)
+					end
+					botHoldUntil = nowMs + bHold
+				end
+			end
+		end
+
 		while botIndex <= #botNotes and botNotes[botIndex].time <= nowMs do
 			local n = botNotes[botIndex]
 			botIndex = botIndex + 1
@@ -1145,7 +1290,22 @@ m.Update = function(dt, figure)
 					local dir = NOTE_DIRS[n.col + 1]
 					if dir then
 						if locked then botRelease() end
-						setState(dir)
+						local nk = tostring(n.kind or ""):lower()
+						local altAnim = nil
+						if nk ~= "" and nk:find("alt", 1, true) ~= nil and animReanim then
+							altAnim = animReanim[dir]
+						end
+						if altAnim then
+							-- alt note: the reanimated boy anim straight (no box / reanimated roll)
+							state = dir
+							pressDir = dir
+							pressTime = os.clock()
+							pressAnim = altAnim
+							heldDir = dir
+							forcePlay(altAnim, true)
+						else
+							setState(dir)
+						end
 						if n.sustain > 0 then
 							locked = true
 							lockedAnim = pressAnim
@@ -1189,6 +1349,7 @@ m.Destroy = function(figure)
 	animAttack = nil
 	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 	animBoxAttack = nil
+	animBlock = {}
 	animReanim = {}
 
 	state = "none"; waitingIdle = false; idleTimer = 0
@@ -1197,6 +1358,7 @@ m.Destroy = function(figure)
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
 	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
 	botDodges = nil; botDodgeIndex = 1
+	botBlocks = nil; botBlockIndex = 1
 	_G._SBFigure = nil
 end
 

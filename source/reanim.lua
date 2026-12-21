@@ -7804,6 +7804,14 @@ do
 			markCount += 1
 			marks[markCount] = { time = t, col = math.floor(d) % 4, kind = k }
 		end
+		-- ChartOpps: every opponent-side note (kind or not), for block cues
+		local opps = {}
+		local oppCount = 0
+		local function opp(t, d, k)
+			if type(t) ~= "number" or type(d) ~= "number" then return end
+			oppCount += 1
+			opps[oppCount] = { time = t, col = math.floor(d) % 4, kind = k }
+		end
 		local function push(t, d, l, k)
 			if type(t) ~= "number" or type(d) ~= "number" then return end
 			count += 1
@@ -7825,6 +7833,7 @@ do
 							push(t, d, tonumber(n.l or n.sustain or n[3]) or 0, kind)
 						else
 							mark(t, d, kind)
+							opp(t, d, kind)
 						end
 					end
 				end
@@ -7841,8 +7850,11 @@ do
 							if raw > 3 then playerNote = not mustHit end
 							if playerNote then
 								push(n[1], raw, n[3], n[4])
-							elseif raw > 3 then
-								mark(n[1], raw, n[4])
+							else
+								if raw > 3 then
+									mark(n[1], raw, n[4])
+								end
+								opp(n[1], raw, n[4])
 							end
 						end
 					end
@@ -7907,6 +7919,13 @@ do
 			return a.time < b.time
 		end)
 		chart.marks = marks
+		table.sort(opps, function(a, b)
+			if a.time == b.time then
+				return a.col < b.col
+			end
+			return a.time < b.time
+		end)
+		chart.opps = opps
 		chart.time = out[#out].time
 		return chart
 	end
