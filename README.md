@@ -59,9 +59,19 @@ All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in 
 - The status label gets `+ N blocks (K anims)`, or `(block anim missing: box block.anim / box block 1-3.anim)` when none loaded; missing block anims only warn and the cues are consumed with nothing played.
 - `.github/patch_block.py` applies the block/alt logic (module + `chart.opps` in `source/reanim.lua`); `.github/make_block_test.py` is the test harness.
 
+## No-click chart note kinds (Bot Play)
+
+Some chart note kinds are ghost notes the player does not press. Bot Play skips them entirely - no anim, no press, and a skipped note never interrupts a held note.
+
+- no-click: `bluebone`, `fire`, `ink`, `blackdeath`, `tunnelink`, `tunneldeath`
+- clickable as normal: `orangebone`, `parry`, `tunnelnormal` (and every kind not in the skip list - `normal`, punch/kill, `alt`, `dodge`, ...)
+- `noClickKind` in `modules/silly_billy.lua` normalizes the kind (lowercase, spaces/underscores/hyphens removed) and checks it against `NO_CLICK_KINDS`.
+- `botStart` filters the chart notes after dodge/block cues are built from the full list, so `botNotes` only holds clickable notes; the status label shows `- N no-click` when notes were skipped.
+- `.github/patch_noclick.py` applies the skip list + filter; `.github/make_noclick_test.py` is the test harness.
+
 ## Files
 
-- `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.json`) and the ten mp3s
+- `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.jsong) and the ten mp3s
 - `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
 - `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`, `UhhhhhhChartMedia` song downloads)
 - `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above
