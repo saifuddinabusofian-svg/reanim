@@ -1,1 +1,231 @@
-CmltcG9ydCBzeXMKZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpOTCA9IGNocigxMCkKVEFCID0gY2hyKDkpCgptb2QgPSBQYXRoKCJtb2R1bGVzL3NpbGx5X2JpbGx5Lmx1YSIpLnJlYWRfdGV4dChlbmNvZGluZz0idXRmLTgiKQoKCmRlZiBiZXR3ZWVuKHNyYywgYSwgYiwgbmFtZSk6CiAgICBpID0gc3JjLmZpbmQoYSkKICAgIGlmIGkgPCAwOgogICAgICAgIHN5cy5leGl0KCJtaXNzaW5nIGFuY2hvciAiICsgYSArICIgKCIgKyBuYW1lICsgIikiKQogICAgaiA9IHNyYy5maW5kKGIsIGkpCiAgICBpZiBqIDwgMDoKICAgICAgICBzeXMuZXhpdCgibWlzc2luZyBlbmQgYW5jaG9yICIgKyBiICsgIiAoIiArIG5hbWUgKyAiKSIpCiAgICByZXR1cm4gc3JjW2kgKyBsZW4oYSk6al0uc3RyaXAoTkwpCgoKY2xpY2tfY29kZSA9IGJldHdlZW4obW9kLCAiLS0gPj4+IFNCQ2xpY2sgPj4+IiwgIi0tIDw8PCBTQkNsaWNrIDw8PCIsICJTQkNsaWNrIikKZG9kZ2VfY29kZSA9IGJldHdlZW4obW9kLCAiLS0gPj4+IFNCRG9kZ2UgPj4+IiwgIi0tIDw8PCBTQkRvZGdlIDw8PCIsICJTQkRvZGdlIikKYmxvY2tfY29kZSA9IGJldHdlZW4obW9kLCAiLS0gPj4+IFNCQmxvY2sgPj4+IiwgIi0tIDw8PCBTQkJsb2NrIDw8PCIsICJTQkJsb2NrIikKYXR0YWNrX2NvZGUgPSBiZXR3ZWVuKG1vZCwgIi0tID4+PiBTQkF0dGFjayA+Pj4iLCAiLS0gPDw8IFNCQXR0YWNrIDw8PCIsICJTQkF0dGFjayIpCgojIGJvdFN0YXJ0IGZpbHRlciBzbmlwcGV0ICh0aGUgZXhhY3QgbGluZXMgZnJvbSBtb2R1bGVzL3NpbGx5X2JpbGx5Lmx1YSkKaSA9IG1vZC5maW5kKCJcdGxvY2FsIGNsaWNrZWQsIHNraXBwZWQgPSB7fSwgMCIpCmogPSBtb2QuZmluZCgiXHRib3REb2RnZUluZGV4ID0gMSIsIGkpCmlmIGkgPCAwIG9yIGogPCAwOgogICAgc3lzLmV4aXQoImJvdFN0YXJ0IGZpbHRlciBzbmlwcGV0IG5vdCBmb3VuZCIpCmZpbHRlcl9jb2RlID0gTkwuam9pbihsblsxOl0gaWYgbG4uc3RhcnRzd2l0aChUQUIpIGVsc2UgbG4gZm9yIGxuIGluIG1vZFtpOmpdLnJzdHJpcCgpLnNwbGl0KE5MKSkKCiMgYm90IHVwZGF0ZSBibG9jayAoc2FtZSBleHRyYWN0aW9uIGFzIG1ha2VfYmxvY2tfdGVzdC5weSkKaSA9IG1vZC5maW5kKCItLSBkb2RnZSAoQm90IFBsYXkgb25seSk6IGF0IGVhY2ggZG9kZ2UgdGltZSIpCmlmIGkgPCAwOgogICAgc3lzLmV4aXQoImJvdCB1cGRhdGUgY29tbWVudCBub3QgZm91bmQiKQppID0gbW9kLnJmaW5kKE5MLCAwLCBpKSArIDEKZW5kX2FuY2hvciA9IFRBQiArICJsb2NhbCBub3cgPSBvcy5jbG9jaygpIiArIE5MICsgVEFCICsgImZvciBfLCBhIGluIGlwYWlycyhhbGxBbmltcykgZG8iCmogPSBtb2QuZmluZChlbmRfYW5jaG9yLCBpKQppZiBqIDwgMDoKICAgIHN5cy5leGl0KCJib3QgdXBkYXRlIGVuZCBhbmNob3Igbm90IGZvdW5kIikKYmwgPSBtb2RbaTpqXS5yc3RyaXAoKS5zcGxpdChOTCkppZiBibHstMV0uc3RyaXAoKSAhPSAiZW5kIjoKICAgIHN5cy5leGl0KCJib3QgdXBkYXRlIGJsb2NrIHRhaWwgbm90IGZvdW5kOiAiICsgcmVwcihibHstMV0pKQp1cGRhdGVfY29kZSA9IE5MLmpvaW4obG5bMTpdIGlmIGxuLnN0YXJ0c3dpdGgoVEFCKSBlbHNlIGxuIGZvciBsbiBpbiBibFs6LTFdKQoKY2hlY2tzID0gWwogICAgKCJtb2R1bGU6IG5vLWNsaWNrIGtpbmQgdGFibGUiLCAiYmx1ZWJvbmUgPSB0cnVlIiBpbiBjbGlja19jb2RlIGFuZCAiZmlyZSA9IHRydWUiIGluIGNsaWNrX2NvZGUKICAgICBhbmQgImluayA9IHRydWUiIGluIGNsaWNrX2NvZGUgYW5kICJibGFja2RlYXRoID0gdHJ1ZSIgaW4gY2xpY2tfY29kZQogICAgIGFuZCAidHVubmVsaW5rID0gdHJ1ZSIgaW4gY2xpY2tfY29kZSBhbmQgInR1bm5lbGRlYXRoID0gdHJ1ZSIgaW4gY2xpY2tfY29kZSksCiAgICAoIm1vZHVsZTogbm8tY2xpY2sgaGVscGVyIGRlZmluZWQiLCAibG9jYWwgZnVuY3Rpb24gbm9DbGlja0tpbmQoaykiIGluIGNsaWNrX2NvZGUpLAogICAgKCJtb2R1bGU6IGJvdFN0YXJ0IGZpbHRlcnMgbm8tY2xpY2sgbm90ZXMiLAogICAgICJpZiB0eXBlKG4pID09IFwidGFibGVcIiBhbmQgbm9DbGlja0tpbmQobi5raW5kKSB0aGVuIiBpbiBtb2QKICAgICBhbmQgIm5vdGVzID0gY2xpY2tlZCIgaW4gbW9kIGFuZCAiYm90Tm90ZXMgPSBub3RlcyIgaW4gbW9kKSwKICAgICgibW9kdWxlOiBza2lwcGVkIGNvdW50IHNob3duIGluIHN0YXR1cyIsCiAgICAgIi4uIHNraXBwZWQgLi4gXCIgbm8tY2xpY2tcIiIgaW4gbW9kKSwKICAgICgibW9kdWxlOiBuby1jbGljayBmaWx0ZXIgcnVucyBhZnRlciBkb2RnZS9ibG9jayBjdWVzIHJlYWQgdGhlIGZ1bGwgbm90ZXMiLAogICAgIG1vZC5maW5kKCJib3REb2RnZXMgPSBidWlsZERvZGdlVGltZXMoc29uZywgbm90ZXMsIGV2ZW50cywgbWFya3MpIikgPCBtb2QuZmluZCgibG9jYWwgY2xpY2tlZCwgc2tpcHBlZCA9IHt9LCAwIikKICAgICBhbmQgbW9kLmZpbmQoImlmIGJveFNvbmdBY3RpdmUoKSB0aGVuIikgPCBtb2QuZmluZCgibG9jYWwgY2xpY2tlZCwgc2tpcHBlZCA9IHt9LCAwIikpLAogICAgKCJtb2R1bGU6IGNsaWNrYWJsZSBraW5kcyBub3QgaW4gdGhlIHNraXAgdGFibGUiLAogICAgICJvcmFuZ2Vib25lIiBub3QgaW4gY2xpY2tfY29kZVtjbGlja19jb2RlLmZpbmQoImxvY2FsIE5PX0NMSUNLX0tJTkRTID0geyIpOmNsaWNrX2NvZGUuZmluZCgifSIsIGNsaWNrX2NvZGUuZmluZCgibG9jYWwgTk9fQ0xJQ0tfS0lORFMgPSB7IikpICsgMV0KICAgICBhbmQgInBhcnJ5IiBub3QgaW4gY2xpY2tfY29kZVtjbGlja19jb2RlLmZpbmQoImxvY2FsIE5PX0NMSUNLX0tJTkRTID0geyIpOmNsaWNrX2NvZGUuZmluZCgifSIsIGNsaWNrX2NvZGUuZmluZCgibG9jYWwgTk9fQ0xJQ0tfS0lORFMgPSB7IikpICsgMV0KICAgICBhbmQgInR1bm5lbG5vcm1hbCIgbm90IGluIGNsaWNrX2NvZGVbY2xpY2tfY29kZS5maW5kKCJsb2NhbCBOT19DTElDS19LSU5EUyA9IHsiKTpjbGlja19jb2RlLmZpbmQoIn0iLCBjbGlja19jb2RlLmZpbmQoImxvY2FsIE5PX0NMSUNLX0tJTkRTID0geyIpKSArIDFdKSwKXQoKb3V0ID0gW10Kb3V0LmFwcGVuZCgiIiJsb2NhbCBwYXNzZWQsIGZhaWxlZCA9IDAsIDAKbG9jYWwgZnVuY3Rpb24gb2soY29uZCwgbXNnKQpcdGlmIGNvbmQgdGhlbiBwYXNzZWQgPSBwYXNzZWQgKyAxOyBwcmludCgib2sgICAIIC4uIG1zZykKXHRlbHNlIGZhaWxlZCA9IGZhaWxlZCArIDE7IHByaW50KCJGQUlMICIgLi4gbXNnKSBlbmQKZW5kCiIiIikKZm9yIG5hbWUsIHZhbCBpbiBjaGVja3M6CiAgICBvdXQuYXBwZW5kKCdvayglcywgIiVzIiknICUgKCJ0cnVlIiBpZiB2YWwgZWxzZSAiZmFsc2UiLCBuYW1lKSArIE5MKQoKIyAtLS0tIHBhcnQgQTogbm9DbGlja0tpbmQgKyBib3RTdGFydCBmaWx0ZXIgc25pcHBldCAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCm91dC5hcHBlbmQoTkwgKyAiZG8iICsgTkwpCm91dC5hcHBlbmQoY2xpY2tfY29kZSArIE5MKQpvdXQuYXBwZW5kKCJsb2NhbCBib3ROb3RlcyIgKyBOTCArICJsb2NhbCBub3RlcyIgKyBOTCkKb3V0LmFwcGVuZChyIiIiCmxvY2FsIG5vS2luZHMgPSB7ICJibHVlYm9uZSIsICJmaXJlIiwgImluayIsICJibGFja2RlYXRoIiwgInR1bm5lbGluayIsICJ0dW5uZWxkZWF0aCIgfQpmb3IgXywgayBpbiBpcGFpcnMobm9LaW5kcykgZG8KCW9rKG5vQ2xpY2tLaW5kKGspID09IHRydWUsICJuby1jbGljazogIiAuLiBrKQplbmQKb2sobm9DbGlja0tpbmQoIkJsdWVib25lIikgPT0gdHJ1ZSwgIm5vLWNsaWNrOiBjYXNlLWluc2Vuc2l0aXZlIEJsdWVib25lIikKb2sobm9DbGlja0tpbmQoImJsdWUgYm9uZSIpID09IHRydWUsICJuby1jbGljazogc3BhY2VzIGlnbm9yZWQiKQpvayhub0NsaWNrS2luZCgidHVubmVsX2luayIpID09IHRydWUsICJuby1jbGljazogdW5kZXJzY29yZXMgaWdub3JlZCIpCm9rKG5vQ2xpY2tLaW5kKCJCbGFja0RlYXRoIikgPT0gdHJ1ZSwgIm5vLWNsaWNrOiBCbGFja0RlYXRoIikKCmxvY2FsIGNsaWNrS2luZHMgPSB7ICJvcmFuZ2Vib25lIiwgInBhcnJ5IiwgInR1bm5lbG5vcm1hbCIsICJub3JtYWwiLCAibm9ybWFsIG5vdGUiLAoJIkJsdWUgU2VyaW91cyBQdW5jaCIsICJPcmFuZ2UgTm9ybWFsIFB1bmNoIiwgIktpbGwgQmx1ZSIsICJhbHQgbm90ZSIsICJkb2RnZSBub3RlIiwgImdsb3ZlIiB9CmZvciBfLCBrIGluIGlwYWlycyhjbGlja0tpbmRzKSBkbwoJb2sobm9DbGlja0tpbmQoaykgPT0gZmFsc2UsICJjbGljazogIiAuLiBrKQplbmQKb2sobm9DbGlja0tpbmQoIiIpID09IGZhbHNlLCAiY2xpY2s6IGVtcHR5IGtpbmQiKQpvayhub0NsaWNrS2luZChuaWwpID09IGZhbHNlLCAiY2xpY2s6IG5pbCBraW5kIikKCi0tIGZpbHRlciBzbmlwcGV0IGZyb20gYm90U3RhcnQgb24gYSBtaXhlZCBjaGFydApub3RlcyA9IHsKCXsgdGltZSA9IDEwMCwgY29sID0gMCwga2luZCA9ICJibHVlYm9uZSIgfSwKCXsgdGltZSA9IDIwMCwgY29sID0gMSwga2luZCA9ICJvcmFuZ2Vib25lIiB9LAoJeyB0aW1lID0gMzAwLCBjb2wgPSAyLCBraW5kID0gImZpcmUiIH0sCgl7IHRpbWUgPSA0MDAsIGNvbCA9IDMsIGtpbmQgPSAicGFycnkiIH0sCgl7IHRpbWUgPSA1MDAsIGNvbCA9IDAsIGtpbmQgPSAiaW5rIiB9LAoJeyB0aW1lID0gNjAwLCBjb2wgPSAxLCBraW5kID0gImJsYWNrZGVhdGgiIH0sCgl7IHRpbWUgPSA3MDAsIGNvbCA9IDIsIGtpbmQgPSAidHVubmVsaW5rIiB9LAoJeyB0aW1lID0gODAwLCBjb2wgPSAzLCBraW5kID0gInR1bm5lbGRlYXRoIiB9LAoJeyB0aW1lID0gOTAwLCBjb2wgPSAwLCBraW5kID0gInR1bm5lbG5vcm1hbCIgfSwKCXsgdGltZSA9IDEwMDAsIGNvbCA9IDEsIGtpbmQgPSBuaWwgfSwKfQoiIiIgKyBOTCArIGZpbHRlcl9jb2RlICsgTkwgKyByIiIiCm9rKCNub3RlcyA9PSA0LCAiZmlsdGVyOiBvbmx5IGNsaWNrYWJsZSBraW5kcyBrZXB0ICgiIC4uICNub3RlcyAuLiAiKSIpCm9rKHNraXBwZWQgPT0gNiwgImZpbHRlcjogc2l4IG5vLWNsaWNrIG5vdGVzIHNraXBwZWQgKCIgLi4gdG9zdHJpbmcoc2tpcHBlZCkgLi4gIikiKQpvayhub3Rlc1sxXS50aW1lID09IDIwMCBhbmQgbm90ZXNbMV0ua2luZCA9PSAib3JhbmdlYm9uZSIsICJmaWx0ZXI6IG9yYW5nZWJvbmUga2VwdCIpCm9rKG5vdGVzWzJdLnRpbWUgPT0gNDAwIGFuZCBub3Rlc1syXS5raW5kID09ICJwYXJyeSIsICJmaWx0ZXI6IHBhcnJ5IGtlcHQiKQpvayhub3Rlc1szXS50aW1lID09IDkwMCBhbmQgbm90ZXNbM10ua2luZCA9PSAidHVubmVsbm9ybWFsIiwgImZpbHRlcjogdHVubmVsbm9ybWFsIGtlcHQiKQpvayhub3Rlc1s0XS50aW1lID09IDEwMDAgYW5kIG5vdGVzWzRdLmtpbmQgPT0gbmlsLCAiZmlsdGVyOiBwbGFpbiBub3RlIGtlcHQiKQpvayhib3ROb3RlcyA9PSBub3RlcywgImZpbHRlcjogYm90Tm90ZXMgcG9pbnRzIGF0IHRoZSBmaWx0ZXJlZCBsaXN0IikKcHJpbnQoIm5vLWNsaWNrIGZpbHRlciB0ZXN0cyBkb25lIikKZW5kCiIiIikKCiMgLS0tLSBwYXJ0IEI6IGJvdCBsb29wIHdpdGggZmlsdGVyZWQgbm90ZXMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0Kb3V0LmFwcGVuZChOTCArICJkbyIgKyBOTCkKb3V0LmFwcGVuZChjbGlja19jb2RlICsgTkwpCm91dC5hcHBlbmQoZG9kZ2VfY29kZSArIE5MKQpvdXQuYXBwZW5kKGJsb2NrX2NvZGUgKyBOTCkKb3V0LmFwcGVuZChhdHRhY2tfY29kZSArIE5MKQpvdXQuYXBwZW5kKHIiIiIKYW5pbURvZGdlID0geyBuYW1lID0gIkRvZGdlQW5pbSIsIGxvb3BlZCA9IGZhbHNlIH0KYW5pbURvZGdlMiA9IHsgbmFtZSA9ICJEb2RnZUFuaW0yIiwgbG9vcGVkID0gZmFsc2UgfQphbmltQXR0YWNrID0geyBuYW1lID0gIkF0dGFja0FuaW0iLCBsb29wZWQgPSBmYWxzZSB9CmFuaW1Cb3hBdHRhY2sgPSB7IG5hbWUgPSAiQm94QXR0YWNrQW5pbSIsIGxvb3BlZCA9IGZhbHNlIH0KYW5pbUJsb2NrID0ge30KYW5pbVJlYW5pbSA9IHsKCWxlZnQgID0geyBuYW1lID0gIlJlTGVmdCIsIGxvb3BlZCA9IGZhbHNlIH0sCglyaWdodCA9IHsgbmFtZSA9ICJSZVJpZ2h0IiwgbG9vcGVkID0gZmFsc2UgfSwKCXVwICAgID0geyBuYW1lID0gIlJlVXAiLCBsb29wZWQgPSBmYWxzZSB9LAoJZG93biAgPSB7IG5hbWUgPSAiUmVEb3duIiwgbG9vcGVkID0gZmFsc2UgfSwKfQpkb2RnZUhvbGRNcyA9IDQwMApkb2RnZUhvbGRNczIgPSA1NTAKbG9jYWwgYm90Tm90ZXMsIGJvdEluZGV4LCBib3REb2RnZXMsIGJvdERvZGdlSW5kZXgsIGJvdEJsb2NrcywgYm90QmxvY2tJbmRleCwgbm93TXMKbG9jYWwgTk9URV9ESVJTID0geyAibGVmdCIsICJkb3duIiwgInVwIiwgInJpZ2h0IiB9CmxvY2FsIGxvY2tlZCwgbG9ja2VkQW5pbSwgcHJlc3NBbmltLCBib3RIb2xkVW50aWwgPSBmYWxzZSwgbmlsLCBuaWwsIG5pbApsb2NhbCBsb2cgPSB7fQpsb2NhbCBmdW5jdGlvbiBib3hTb25nQWN0aXZlKCkgcmV0dXJuIGZhbHNlIGVuZApsb2NhbCBmdW5jdGlvbiBib3RSZWxlYXNlKCkKCWlmIGxvY2tlZCB0aGVuCgkJbG9ja2VkID0gZmFsc2UKCQlpZiBsb2NrZWRBbmltIHRoZW4gbG9ja2VkQW5pbS5sb29wZWQgPSBmYWxzZSBlbmQKCQlsb2NrZWRBbmltID0gbmlsCgllbmQKCXByZXNzQW5pbSA9IG5pbAoJYm90SG9sZFVudGlsID0gbmlsCmVuZApsb2NhbCBmdW5jdGlvbiBzZXRTdGF0ZShzKQoJdGFibGUuaW5zZXJ0KGxvZywgInN0YXRlOiIgLi4gdG9zdHJpbmcocykpCglpZiBzIH49ICJpZGxlIiBhbmQgcyB+PSAibm9uZSIgdGhlbiBwcmVzc0FuaW0gPSB7IG5hbWUgPSAiRGlyOiIgLi4gcywgbG9vcGVkID0gZmFsc2UgfSBlbmQKZW5kCmxvY2FsIGZ1bmN0aW9uIGZvcmNlUGxheShhbmltLCBvbmVTaG90KQoJdGFibGUuaW5zZXJ0KGxvZywgInBsYXk6IiAuLiB0b3N0cmluZyhhbmltIGFuZCBhbmltLm5hbWUgb3IgYW5pbSkpCmVuZApsb2NhbCBmdW5jdGlvbiBib3RUaWNrKG1zKQoJbm93TXMgPSBtcwoJbG9nID0ge30KIiIiKQpvdXQuYXBwZW5kKHVwZGF0ZV9jb2RlKQpvdXQuYXBwZW5kKHIiIiIKCXJldHVybiBsb2cKZW5kCgotLSB0aGUgYm90U3RhcnQgZmlsdGVyIHNuaXBwZXQsIGFwcGxpZWQgdGhlIHNhbWUgd2F5IGJvdFN0YXJ0IGRvZXMgaXQKbG9jYWwgZnVuY3Rpb24ga2VlcENsaWNrYWJsZShsaXN0KQoJbG9jYWwgbm90ZXMgPSBsaXN0Cglsb2NhbCBib3ROb3RlcyA9IG5pbAoiIiIgKyBOTCArIGZpbHRlcl9jb2RlICsgTkwgKyByIiIiCglyZXR1cm4gbm90ZXMKZW5kCgpsb2NhbCBmdW5jdGlvbiByZXNldFJ1bihsaXN0KQoJYm90Tm90ZXMgPSBsaXN0Cglib3RJbmRleCA9IDEKCWJvdERvZGdlcyA9IHt9Cglib3REb2RnZUluZGV4ID0gMQoJYm90QmxvY2tzID0ge30KCWJvdEJsb2NrSW5kZXggPSAxCglsb2NrZWQgPSBmYWxzZQoJbG9ja2VkQW5pbSA9IG5pbAoJYm90SG9sZFVudGlsID0gbmlsCglwcmVzc0FuaW0gPSBuaWwKCWxvZyA9IHt9CmVuZAoKLS0gMS4gYmx1ZWJvbmUgbm90ZSBpcyBub3QgY2xpY2tlZCwgb3JhbmdlYm9uZSBpcwpyZXNldFJ1bihrZWVwQ2xpY2thYmxlKHsgeyB0aW1lID0gMTAwLCBjb2wgPSAwLCBraW5kID0gIm9yYW5nZWJvbmUiLCBzdXN0YWluID0gMCB9LCB7IHRpbWUgPSAyMDAsIGNvbCA9IDEsIGtpbmQgPSAiYmx1ZWJvbmUiLCBzdXN0YWluID0gMCB9IH0pKQpsb2NhbCBsID0gYm90VGljaygyMDApCm9rKCNsID09IDEgYW5kIGxbMV0gPT0gInN0YXRlOmxlZnQiLCAib3JhbmdlYm9uZSBjbGlja2VkLCBibHVlYm9uZSBub3QgY2xpY2tlZCAoIiAuLiB0YWJsZS5jb25jYXQobCwgIiwiKSAuLiAiKSIpCgotLSAyLiBmaXJlIG5vdGUgc2tpcHBlZCwgcGFycnkgY2xpY2tlZApyZXNldFJ1bihrZWVwQ2xpY2thYmxlKHsgeyB0aW1lID0gMTAwLCBjb2wgPSAyLCBraW5kID0gInBhcnJ5Iiwgc3VzdGFpbiA9IDAgfSwgeyB0aW1lID0gMjAwLCBjb2wgPSAwLCBraW5kID0gImZpcmUiLCBzdXN0YWluID0gMCB9IH0pKQpsID0gYm90VGljaygyMDApCm9rKCNsID09IDEgYW5kIGxbMV0gPT0gInN0YXRlOnVwIiwgInBhcnJ5IGNsaWNrZWQsIGZpcmUgbm90IGNsaWNrZWQgKCIgLi4gdGFibGUuY29uY2F0KGwsICIsIikgLi4gIikiKQoKLS0gMy4gdHVubmVsbm9ybWFsIGNsaWNrZWQsIGluay9ibGFja2RlYXRoL3R1bm5lbGluay90dW5uZWxkZWF0aCBza2lwcGVkCnJlc2V0UnVuKGtlZXBDbGlja2FibGUoewoJeyB0aW1lID0gMTAwLCBjb2wgPSAwLCBraW5kID0gImluayIsIHN1c3RhaW4gPSAwIH0sCgl7IHRpbWUgPSAyMDAsIGNvbCA9IDEsIGtpbmQgPSAiYmxhY2tkZWF0aCIsIHN1c3RhaW4gPSAwIH0sCgl7IHRpbWUgPSAzMDAsIGNvbCA9IDIsIGtpbmQgPSAidHVubmVsaW5rIiwgc3VzdGFpbiA9IDAgfSwKCXsgdGltZSA9IDQwMCwgY29sID0gMywga2luZCA9ICJ0dW5uZWxkZWF0aCIsIHN1c3RhaW4gPSAwIH0sCgl7IHRpbWUgPSA1MDAsIGNvbCA9IDAsIGtpbmQgPSAidHVubmVsbm9ybWFsIiwgc3VzdGFpbiA9IDAgfSwKfSkpCmwgPSBib3RUaWNrKDUwMCkKb2soI2wgPT0gMSBhbmQgbFsxXSA9PSAic3RhdGU6bGVmdCIsICJvbmx5IHR1bm5lbG5vcm1hbCBjbGlja2VkIGluIHRoZSBuaWdodG1hcmUgcnVuIHNldCAoIiAuLiB0YWJsZS5jb25jYXQobCwgIiwiKSAuLiAiKSIpCgotLSA0LiBhIHNraXBwZWQgbm90ZSBkb2VzIG5vdCBpbnRlcnJ1cHQgYW4gYWN0aXZlIGhlbGQgbm90ZQpyZXNldFJ1bihrZWVwQ2xpY2thYmxlKHsgeyB0aW1lID0gMTAwLCBjb2wgPSAwLCBraW5kID0gIm9yYW5nZWJvbmUiLCBzdXN0YWluID0gNDAwIH0sIHsgdGltZSA9IDIwMCwgY29sID0gMSwga2luZCA9ICJibHVlYm9uZSIsIHN1c3RhaW4gPSAwIH0gfSkpCmJvdFRpY2soMTAwKQpvayhsb2NrZWQgPT0gdHJ1ZSBhbmQgYm90SG9sZFVudGlsID09IDUwMCwgIm9yYW5nZWJvbmUgaG9sZCBzdGFydHMgYXQgMTAwIikKbCA9IGJvdFRpY2soMjAwKQpvaygjbCA9PSAwIGFuZCBsb2NrZWQgPT0gdHJ1ZSwgInNraXBwZWQgbm90ZSBpbnNpZGUgYSBob2xkIGRvZXMgbm90aGluZyIpCgpwcmludChzdHJpbmcuZm9ybWF0KCJuby1jbGljayB0ZXN0czogJWQgcGFzc2VkLCAlZCBmYWlsZWQiLCBwYXNzZWQsIGZhaWxlZCkpCmlmIGZhaWxlZCA+IDAgdGhlbiBlcnJvcigibm8tY2xpY2sgdGVzdHMgZmFpbGVkIikgZW5kCmVuZAoiIiIpCgpQYXRoKCIuYnVpbGQiKS5ta2RpcihleGlzdF9vaz1UcnVlKQpQYXRoKCIuYnVpbGQvdGVzdF9ub2NsaWNrLmx1YSIpLndyaXRlX3RleHQoIiIuam9pbihvdXQpLCBlbmNvZGluZz0idXRmLTgiKQpwcmludCgid3JvdGUgLmJ1aWxkL3Rlc3Rfbm9jbGljay5sdWEiLCBzdW0obGVuKHgpIGZvciB4IGluIG91dCksICJjaGFycyIpCg==
+
+import sys
+from pathlib import Path
+
+NL = chr(10)
+TAB = chr(9)
+
+mod = Path("modules/silly_billy.lua").read_text(encoding="utf-8")
+
+
+def between(src, a, b, name):
+    i = src.find(a)
+    if i < 0:
+        sys.exit("missing anchor " + a + " (" + name + ")")
+    j = src.find(b, i)
+    if j < 0:
+        sys.exit("missing end anchor " + b + " (" + name + ")")
+    return src[i + len(a):j].strip(NL)
+
+
+click_code = between(mod, "-- >>> SBClick >>>", "-- <<< SBClick <<<", "SBClick")
+dodge_code = between(mod, "-- >>> SBDodge >>>", "-- <<< SBDodge <<<", "SBDodge")
+block_code = between(mod, "-- >>> SBBlock >>>", "-- <<< SBBlock <<<", "SBBlock")
+attack_code = between(mod, "-- >>> SBAttack >>>", "-- <<< SBAttack <<<", "SBAttack")
+
+# botStart filter snippet (the exact lines from modules/silly_billy.lua)
+i = mod.find("\tlocal clicked, skipped = {}, 0")
+j = mod.find("\tbotDodgeIndex = 1", i)
+if i < 0 or j < 0:
+    sys.exit("botStart filter snippet not found")
+filter_code = NL.join(ln[1:] if ln.startswith(TAB) else ln for ln in mod[i:j].rstrip().split(NL))
+
+# bot update block (same extraction as make_block_test.py)
+i = mod.find("-- dodge (Bot Play only): at each dodge time")
+if i < 0:
+    sys.exit("bot update comment not found")
+i = mod.rfind(NL, 0, i) + 1
+end_anchor = TAB + "local now = os.clock()" + NL + TAB + "for _, a in ipairs(allAnims) do"
+j = mod.find(end_anchor, i)
+if j < 0:
+    sys.exit("bot update end anchor not found")
+bl = mod[i:j].rstrip().split(NL)
+if bl[-1].strip() != "end":
+    sys.exit("bot update block tail not found: " + repr(bl[-1]))
+update_code = NL.join(ln[1:] if ln.startswith(TAB) else ln for ln in bl[:-1])
+
+checks = [
+    ("module: no-click kind table", "bluebone = true" in click_code and "fire = true" in click_code
+     and "ink = true" in click_code and "blackdeath = true" in click_code
+     and "tunnelink = true" in click_code and "tunneldeath = true" in click_code),
+    ("module: no-click helper defined", "local function noClickKind(k)" in click_code),
+    ("module: botStart filters no-click notes",
+     "if type(n) == \"table\" and noClickKind(n.kind) then" in mod
+     and "notes = clicked" in mod and "botNotes = notes" in mod),
+    ("module: skipped count shown in status",
+     ".. skipped .. \" no-click\"" in mod),
+    ("module: no-click filter runs after dodge/block cues read the full notes",
+     mod.find("botDodges = buildDodgeTimes(song, notes, events, marks)") < mod.find("local clicked, skipped = {}, 0")
+     and mod.find("if boxSongActive() then") < mod.find("local clicked, skipped = {}, 0")),
+    ("module: clickable kinds not in the skip table",
+     "orangebone" not in click_code[click_code.find("local NO_CLICK_KINDS = {"):click_code.find("}", click_code.find("local NO_CLICK_KINDS = {"), click_code.find("}", click_code.find("local NO_CLICK_KINDS = {")) + 1)]
+     and "parry" not in click_code[click_code.find("local NO_CLICK_KINDS = {"):click_code.find("}", click_code.find("local NO_CLICK_KINDS = {")) + 1]
+     and "tunnelnormal" not in click_code[click_code.find("local NO_CLICK_KINDS = {"):click_code.find("}", click_code.find("local NO_CLICK_KINDS = {")) + 1]),
+]
+
+out = []
+out.append("""local passed, failed = 0, 0
+local function ok(cond, msg)
+\tif cond then passed = passed + 1; print("ok   " .. msg)
+\telse failed = failed + 1; print("FAIL " .. msg) end
+end
+""")
+for name, val in checks:
+    out.append('ok(%s, "%s")' % ("true" if val else "false", name) + NL)
+
+# ---- part A: noClickKind + botStart filter snippet --------------------------
+out.append(NL + "do" + NL)
+out.append(click_code + NL)
+out.append("local botNotes" + NL + "local notes" + NL)
+out.append(r"""
+local noKinds = { "bluebone", "fire", "ink", "blackdeath", "tunnelink", "tunneldeath" }
+for _, k in ipairs(noKinds) do
+	ok(noClickKind(k) == true, "no-click: " .. k)
+end
+ok(noClickKind("Bluebone") == true, "no-click: case-insensitive Bluebone")
+ok(noClickKind("blue bone") == true, "no-click: spaces ignored")
+ok(noClickKind("tunnel_ink") == true, "no-click: underscores ignored")
+ok(noClickKind("BlackDeath") == true, "no-click: BlackDeath")
+
+local clickKinds = { "orangebone", "parry", "tunnelnormal", "normal", "normal note",
+	"Blue Serious Punch", "Orange Normal Punch", "Kill Blue", "alt note", "dodge note", "glove" }
+for _, k in ipairs(clickKinds) do
+	ok(noClickKind(k) == false, "click: " .. k)
+end
+ok(noClickKind("") == false, "click: empty kind")
+ok(noClickKind(nil) == false, "click: nil kind")
+
+-- filter snippet from botStart on a mixed chart
+notes = {
+	{ time = 100, col = 0, kind = "bluebone" },
+	{ time = 200, col = 1, kind = "orangebone" },
+	{ time = 300, col = 2, kind = "fire" },
+	{ time = 400, col = 3, kind = "parry" },
+	{ time = 500, col = 0, kind = "ink" },
+	{ time = 600, col = 1, kind = "blackdeath" },
+	{ time = 700, col = 2, kind = "tunnelink" },
+	{ time = 800, col = 3, kind = "tunneldeath" },
+	{ time = 900, col = 0, kind = "tunnelnormal" },
+	{ time = 1000, col = 1, kind = nil },
+}
+""" + NL + filter_code + NL + r"""
+ok(#notes == 4, "filter: only clickable kinds kept (" .. #notes .. ")")
+ok(skipped == 6, "filter: six no-click notes skipped (" .. tostring(skipped) .. ")")
+ok(notes[1].time == 200 and notes[1].kind == "orangebone", "filter: orangebone kept")
+ok(notes[2].time == 400 and notes[2].kind == "parry", "filter: parry kept")
+ok(notes[3].time == 900 and notes[3].kind == "tunnelnormal", "filter: tunnelnormal kept")
+ok(notes[4].time == 1000 and notes[4].kind == nil, "filter: plain note kept")
+ok(botNotes == notes, "filter: botNotes points at the filtered list")
+print("no-click filter tests done")
+end
+""")
+
+# ---- part B: bot loop with filtered notes -----------------------------------
+out.append(NL + "do" + NL)
+out.append(click_code + NL)
+out.append(dodge_code + NL)
+out.append(block_code + NL)
+out.append(attack_code + NL)
+out.append(r"""
+animDodge = { name = "DodgeAnim", looped = false }
+animDodge2 = { name = "DodgeAnim2", looped = false }
+animAttack = { name = "AttackAnim", looped = false }
+animBoxAttack = { name = "BoxAttackAnim", looped = false }
+animBlock = {}
+animReanim = {
+	left  = { name = "ReLeft", looped = false },
+	right = { name = "ReRight", looped = false },
+	up    = { name = "ReUp", looped = false },
+	down  = { name = "ReDown", looped = false },
+}
+dodgeHoldMs = 400
+dodgeHoldMs2 = 550
+local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, nowMs
+local NOTE_DIRS = { "left", "down", "up", "right" }
+local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+local log = {}
+local function boxSongActive() return false end
+local function botRelease()
+	if locked then
+		locked = false
+		if lockedAnim then lockedAnim.looped = false end
+		lockedAnim = nil
+	end
+	pressAnim = nil
+	botHoldUntil = nil
+end
+local function setState(s)
+	table.insert(log, "state:" .. tostring(s))
+	if s ~= "idle" and s ~= "none" then pressAnim = { name = "Dir:" .. s, looped = false } end
+end
+local function forcePlay(anim, oneShot)
+	table.insert(log, "play:" .. tostring(anim and anim.name or anim))
+end
+local function botTick(ms)
+	nowMs = ms
+	log = {}
+""")
+out.append(update_code)
+out.append(r"""
+	return log
+end
+
+-- the botStart filter snippet, applied the same way botStart does it
+local function keepClickable(list)
+	local notes = list
+	local botNotes = nil
+""" + NL + filter_code + NL + r"""
+	return notes
+end
+
+local function resetRun(list)
+	botNotes = list
+	botIndex = 1
+	botDodges = {}
+	botDodgeIndex = 1
+	botBlocks = {}
+	botBlockIndex = 1
+	locked = false
+	lockedAnim = nil
+	botHoldUntil = nil
+	pressAnim = nil
+	log = {}
+end
+
+-- 1. bluebone note is not clicked, orangebone is
+resetRun(keepClickable({ { time = 100, col = 0, kind = "orangebone", sustain = 0 }, { time = 200, col = 1, kind = "bluebone", sustain = 0 } }))
+local l = botTick(200)
+ok(#l == 1 and l[1] == "state:left", "orangebone clicked, bluebone not clicked (" .. table.concat(l, ",") .. ")")
+
+-- 2. fire note skipped, parry clicked
+resetRun(keepClickable({ { time = 100, col = 2, kind = "parry", sustain = 0 }, { time = 200, col = 0, kind = "fire", sustain = 0 } }))
+l = botTick(200)
+ok(#l == 1 and l[1] == "state:up", "parry clicked, fire not clicked (" .. table.concat(l, ",") .. ")")
+
+-- 3. tunnelnormal clicked, ink/blackdeath/tunnelink/tunneldeath skipped
+resetRun(keepClickable({
+	{ time = 100, col = 0, kind = "ink", sustain = 0 },
+	{ time = 200, col = 1, kind = "blackdeath", sustain = 0 },
+	{ time = 300, col = 2, kind = "tunnelink", sustain = 0 },
+	{ time = 400, col = 3, kind = "tunneldeath", sustain = 0 },
+	{ time = 500, col = 0, kind = "tunnelnormal", sustain = 0 },
+}))
+l = botTick(500)
+ok(#l == 1 and l[1] == "state:left", "only tunnelnormal clicked in the nightmare run set (" .. table.concat(l, ",") .. ")")
+
+-- 4. a skipped note does not interrupt an active held note
+resetRun(keepClickable({ { time = 100, col = 0, kind = "orangebone", sustain = 400 }, { time = 200, col = 1, kind = "bluebone", sustain = 0 } }))
+botTick(100)
+ok(locked == true and botHoldUntil == 500, "orangebone hold starts at 100")
+l = botTick(200)
+ok(#l == 0 and locked == true, "skipped note inside a hold does nothing")
+
+print(string.format("no-click tests: %d passed, %d failed", passed, failed))
+if failed > 0 then error("no-click tests failed") end
+end
+""")
+
+Path(".build").mkdir(exist_ok=True)
+Path(".build/test_noclick.lua").write_text("".join(out), encoding="utf-8")
+print("wrote .build/test_noclick.lua", sum(len(x) for x in out), "chars")
+
