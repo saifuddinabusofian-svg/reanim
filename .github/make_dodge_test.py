@@ -42,7 +42,7 @@ checks = [
     ("reanim: chart events kept", "chart.events" in reanim),
     ("reanim: chart marks kept", "chart.marks" in reanim),
     ("module: no loadDhart typo", "loadDhart" not in mod),
-    ("module: bot start reads chart events + marks", "loadChart(song)" in mod and "events, marks = loadChart(song)" in mod),
+    ("module: bot start reads chart events + marks", "loadChart(song)" in mod and ("events, marks = loadChart(song)" in mod or "events, marks, opps = loadChart(song)" in mod)),
     ("module: dodge times get marks", "buildDodgeTimes(song, notes, events, marks)" in mod),
 ]
 
