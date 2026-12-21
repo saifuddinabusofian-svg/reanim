@@ -1,0 +1,61 @@
+name: probe
+
+on:
+  push:
+    paths:
+      - .github/workflows/probe.yml
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: analyze obliterated chart
+        run: |
+          python3 - <<'PY'
+          import json, collections
+          d = json.load(open("content/obliterated-chart-erect.json", encoding="utf-8"))
+          out = []
+          out.append("keys: %s" % list(d.keys()))
+          out.append("scrollSpeed: %s" % json.dumps(d.get("scrollSpeed")))
+          out.append("generatedBy: %s" % d.get("generatedBy"))
+          out.append("song: %s" % json.dumps(d.get("song"))[:3000])
+          notes = d.get("notes") or {}
+          if isinstance(notes, dict):
+              for name, arr in notes.items():
+                  if not isinstance(arr, list):
+                      out.append("notes[%s] = %s" % (name, type(arr).__name__))
+                      continue
+                  kinds = collections.Counter(str(n.get("k")) for n in arr if isinstance(n, dict))
+                  out.append("notes[%s]: %d | kinds %s" % (name, len(arr), dict(kinds)))
+                  shown = 0
+                  total = 0
+                  for n in arr:
+                      k = n.get("k")
+                      if k is None or str(k).lower() == "noanim":
+                          continue
+                      total += 1
+                      if shown < 60:
+                          out.append("  %s %s" % (name, json.dumps(n, separators=(",", ":"))))
+                          shown += 1
+                  if total > shown:
+                      out.append("  ... %s: %d typed notes, %d shown" % (name, total, shown))
+          else:
+              out.append("notes type: %s" % type(notes).__name__)
+          ev = d.get("events") or []
+          out.append("events: %d | names %s" % (len(ev), dict(collections.Counter(e.get("e") for e in ev))))
+          for e in ev:
+              if "dodge" in json.dumps(e).lower():
+                  out.append("  dodge event: %s" % json.dumps(e, separators=(",", ":")))
+          open(".github/probe_result.txt", "w", encoding="utf-8").write("\n".join(out))
+          PY
+      - name: commit result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/probe_result.txt
+          git commit -m "probe: obliterated chart kinds + events" || echo "no changes"
+          git push
