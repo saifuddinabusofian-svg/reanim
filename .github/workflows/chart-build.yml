@@ -18,6 +18,8 @@ on:
       - .github/patch_box.py
       - .github/patch_boxattack.py
       - .github/make_box_test.py
+      - .github/patch_sawdodge.py
+      - .github/make_saw_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -67,6 +69,9 @@ jobs:
 
       - name: Patch box attack anim (box songs)
         run: python3 .github/patch_boxattack.py
+
+      - name: Patch obliterated sawblade dodge (sawKB events)
+        run: python3 .github/patch_sawdodge.py
 
       - name: Verify song wiring
         run: |
@@ -120,6 +125,11 @@ jobs:
         run: |
           python3 .github/make_box_test.py
           ./luau-bin/luau .build/test_box.lua
+
+      - name: Run obliterated sawKB dodge tests
+        run: |
+          python3 .github/make_saw_test.py
+          ./luau-bin/luau .build/test_saw.lua
 
       - name: Commit results
         run: |
