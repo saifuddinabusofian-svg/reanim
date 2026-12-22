@@ -125,6 +125,27 @@ for _, s in ipairs(SONGS) do
 	if s.chart then table.insert(m.Assets, s.chart) end
 end
 
+-- >>> SBWalk >>>
+-- settings (saved): "Allow walking" keeps the humanoid's normal movement
+-- while the moveset is active (same switch as the Boyfriend module)
+local cfg = { allowWalk = false }
+
+local function applyWalkLock(figure)
+	figure = figure or _G._SBFigure
+	local h = figure and figure:FindFirstChildOfClass("Humanoid")
+	if not h then return end
+	if cfg.allowWalk then
+		h.WalkSpeed = 16
+		h.JumpPower = 50
+		h.AutoRotate = true
+	else
+		h.WalkSpeed = 0
+		h.JumpPower = 0
+		h.AutoRotate = false
+	end
+end
+-- <<< SBWalk <<<
+
 m.Config = function(parent)
 	Util_CreateText(parent, "bf from Fnf", 20, Enum.TextXAlignment.Center)
 	Util_CreateSeparator(parent)
@@ -136,9 +157,18 @@ m.Config = function(parent)
 			.. "\n  Bot Play = plays the song's .json chart"
 			.. "\n  Charts go in UhhhhhhReanim/Content/Anims/",
 		14, Enum.TextXAlignment.Left)
+	local sw = Util_CreateSwitch(parent, "Allow walking", cfg.allowWalk)
+	if sw and sw.Changed then
+		sw.Changed:Connect(function(v)
+			cfg.allowWalk = v
+			applyWalkLock()
+		end)
+	end
 end
-m.SaveConfig = function() return {} end
-m.LoadConfig  = function() end
+m.SaveConfig = function() return { allowWalk = cfg.allowWalk } end
+m.LoadConfig  = function(save)
+	if type(save) == "table" and type(save.allowWalk) == "boolean" then cfg.allowWalk = save.allowWalk end
+end
 
 -- ── SERVICES ─────────────────────────────────────────────────────────────
 local Players              = game:GetService("Players")
@@ -884,7 +914,7 @@ m.Init = function(figure)
 	end
 
 	local h = figure:FindFirstChildOfClass("Humanoid")
-	if h then h.WalkSpeed = 0; h.JumpPower = 0; h.AutoRotate = false end
+	if h then applyWalkLock(figure) end
 
 	dodgeHoldMs = 400
 	if animDodge then
@@ -1211,10 +1241,12 @@ end
 m.Update = function(dt, figure)
 	if destroyed then return end
 
-	local h = figure:FindFirstChildOfClass("Humanoid")
-	if h then
-		if h.WalkSpeed ~= 0 then h.WalkSpeed = 0 end
-		if h.JumpPower  ~= 0 then h.JumpPower  = 0 end
+	if not cfg.allowWalk then
+		local h = figure:FindFirstChildOfClass("Humanoid")
+		if h then
+			if h.WalkSpeed ~= 0 then h.WalkSpeed = 0 end
+			if h.JumpPower  ~= 0 then h.JumpPower  = 0 end
+		end
 	end
 
 	if botStatusClearAt > 0 and os.clock() >= botStatusClearAt then
