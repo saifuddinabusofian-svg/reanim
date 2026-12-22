@@ -20,6 +20,10 @@ local ASSETS = {
 	down  = "boy down.anim",
 	dodge = "dodge.anim", -- Bot Play dodge anim
 	dodge2 = "dodge_2.anim", -- Bot Play second dodge anim (50% pick)
+	run    = "run.anim", -- free run animation (Run button)
+	crouch = "crouch.anim", -- crouch enter animation (Crouch button)
+	crouchidle = "crouch idle.anim", -- looped while crouched and still
+	crouchwalk = "crouch walk.anim", -- looped while crouched and moving
 	attack = "attack.anim", -- Bot Play attack anim (punch notes)
 	boxattack = "box attack.anim", -- Bot Play attack anim while a box song is on
 	block = "box block.anim", -- Bot Play opponent block anims (box songs)
@@ -60,6 +64,14 @@ local BOX_ANIM_KEYS = {
 	down   = { boxdown = true },
 	left   = { boxleft = true },
 	right  = { boxright = true },
+	run    = { run = true, running = true, boyrun = true, boyrunning = true,
+		bfrun = true, boyfriendrun = true, boyfriendrunning = true, reanimatedrun = true },
+	crouch = { crouch = true, crouching = true, boycrouch = true, bfcrouch = true,
+		boycrouching = true, bfcrouching = true, reanimatedcrouch = true },
+	crouchidle = { crouchidle = true, idlecrouch = true, boycrouchidle = true,
+		bfcrouchidle = true, reanimatedcrouchidle = true },
+	crouchwalk = { crouchwalk = true, walkcrouch = true, crouchwalking = true,
+		boycrouchwalk = true, bfcrouchwalk = true, reanimatedcrouchwalk = true },
 }
 local BOX_ANIM_FILES = {
 	attack = { ASSETS.attack, "boy attack.anim" },
@@ -73,6 +85,10 @@ local BOX_ANIM_FILES = {
 	down   = { ASSETS.box.down },
 	left   = { ASSETS.box.left },
 	right  = { ASSETS.box.right },
+	run    = { ASSETS.run, "boy run.anim", "bf run.anim", "boyfriend run.anim", "reanimated run.anim" },
+	crouch = { ASSETS.crouch, "boy crouch.anim", "bf crouch.anim", "crouching.anim" },
+	crouchidle = { ASSETS.crouchidle, "boy crouch idle.anim", "bf crouch idle.anim", "idle crouch.anim" },
+	crouchwalk = { ASSETS.crouchwalk, "boy crouch walk.anim", "bf crouch walk.anim", "walk crouch.anim" },
 }
 -- songs whose directional + idle anims come from the box set instead of
 -- the boy / reanimated anims (chart names, lowercase, no .json)
@@ -323,6 +339,179 @@ local function releaseDir(dir)
 		setState("idle")
 	end
 end
+
+-- >>> SBRun >>>
+-- "Run" button (on-screen toggle): free run at RUN_SPEED with the run anim
+-- looped while the humanoid is moving; off falls back to Allow walking (16)
+-- or the normal lock (0). The run anim is optional and matched loosely.
+local RUN_SPEED = 29
+local CROUCH_SPEED = 8
+local runMode = false
+local crouchMode = false
+local runBtn = nil
+local crouchBtn = nil
+local animRun = nil
+local syncCrouchUI = nil -- set in the SBCrouch block below
+
+local function runMoving(figure)
+	local h = figure and figure:FindFirstChildOfClass("Humanoid")
+	if not h then return false end
+	local md = h.MoveDirection
+	return md ~= nil and md.Magnitude ~= nil and md.Magnitude > 0.05
+end
+
+local function applyRunSpeed(figure)
+	figure = figure or _G._SBFigure
+	local h = figure and figure:FindFirstChildOfClass("Humanoid")
+	if not h then return end
+	if crouchMode then
+		h.WalkSpeed = CROUCH_SPEED
+		h.JumpPower = 0
+		h.AutoRotate = true
+	elseif runMode then
+		h.WalkSpeed = RUN_SPEED
+		h.JumpPower = 50
+		h.AutoRotate = true
+	elseif cfg.allowWalk then
+		h.WalkSpeed = 16
+		h.JumpPower = 50
+		h.AutoRotate = true
+	else
+		h.WalkSpeed = 0
+		h.JumpPower = 0
+		h.AutoRotate = false
+	end
+end
+
+local function updateRunBtn()
+	if not runBtn then return end
+	if runMode then
+		runBtn.Text                   = "Run: ON"
+		runBtn.BackgroundColor3       = Color3.fromRGB(30, 110, 50)
+		runBtn.BackgroundTransparency = 0.35
+	else
+		runBtn.Text                   = "Run: OFF"
+		runBtn.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+		runBtn.BackgroundTransparency = 0.7
+	end
+end
+
+local function setRunMode(on)
+	runMode = on and true or false
+	if runMode then crouchMode = false end
+	applyRunSpeed()
+	if not runMode and state == "run" then setState("idle") end
+	updateRunBtn()
+	if syncCrouchUI then syncCrouchUI() end
+end
+
+local function updateRunAnim(figure)
+	if botPlay or locked or not animRun then return end
+	if state ~= "idle" and state ~= "run" then return end
+	if runMode and runMoving(figure) then
+		if state ~= "run" then
+			state = "run"
+			animRun.looped = true
+			startFresh(animRun)
+			setOnly(animRun, false)
+		end
+	elseif state == "run" then
+		setState("idle")
+	end
+end
+-- <<< SBRun <<<
+
+-- >>> SBCrouch >>>
+-- "Crouch" button (on-screen toggle): slow crouch movement at CROUCH_SPEED.
+-- Crouch files (optional, loose names): crouch.anim plays on entering the
+-- crouch (or loops as the crouch pose if there is no idle/walk file), then
+-- crouch idle.anim loops while still and crouch walk.anim loops while moving.
+local animCrouch = nil
+local animCrouchIdle = nil
+local animCrouchWalk = nil
+local crouchEnterUntil = 0
+
+local function updateCrouchBtn()
+	if not crouchBtn then return end
+	if crouchMode then
+		crouchBtn.Text                   = "Crouch: ON"
+		crouchBtn.BackgroundColor3       = Color3.fromRGB(30, 110, 50)
+		crouchBtn.BackgroundTransparency = 0.35
+	else
+		crouchBtn.Text                   = "Crouch: OFF"
+		crouchBtn.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+		crouchBtn.BackgroundTransparency = 0.7
+	end
+end
+
+local function updateCrouchAnim(figure)
+	if botPlay or locked then return end
+	local isCrouchState = state == "crouch" or state == "crouchenter"
+		or state == "crouchidle" or state == "crouchwalk"
+	if not crouchMode then
+		if isCrouchState then setState("idle") end
+		return
+	end
+	if not isCrouchState and state ~= "idle" and state ~= "run" then return end
+	if state == "crouchenter" and os.clock() < crouchEnterUntil then return end
+
+	local moving = runMoving(figure)
+	local target, targetState = nil, nil
+	if moving then
+		if animCrouchWalk then target, targetState = animCrouchWalk, "crouchwalk"
+		elseif animCrouchIdle then target, targetState = animCrouchIdle, "crouchidle"
+		elseif animCrouch then target, targetState = animCrouch, "crouch" end
+	else
+		if animCrouchIdle then target, targetState = animCrouchIdle, "crouchidle"
+		elseif animCrouch then target, targetState = animCrouch, "crouch"
+		elseif animCrouchWalk then target, targetState = animCrouchWalk, "crouchwalk" end
+	end
+	if not target then return end
+	if targetState ~= state then
+		state = targetState
+		target.looped = true
+		startFresh(target)
+		setOnly(target, false)
+	end
+end
+
+local function setCrouchMode(on)
+	crouchMode = on and true or false
+	if crouchMode then runMode = false end
+	crouchEnterUntil = 0
+	applyRunSpeed()
+	if crouchMode then
+		if animCrouch and (animCrouchIdle or animCrouchWalk) and not locked and not botPlay then
+			state = "crouchenter"
+			animCrouch.looped = false
+			setOnly(animCrouch, true)
+			local dur = 0.3
+			local okLen, len = pcall(function()
+				local tr = animCrouch.track
+				return tr and (tr.Time or tr.Duration or tr.time)
+			end)
+			if okLen and type(len) == "number" and len > 0 then
+				dur = math.clamp(len, 0.05, 1.2)
+			end
+			crouchEnterUntil = os.clock() + dur
+		elseif animCrouch and not locked and not botPlay then
+			state = "crouch"
+			animCrouch.looped = true
+			startFresh(animCrouch)
+			setOnly(animCrouch, false)
+		elseif not locked and not botPlay then
+			updateCrouchAnim(_G._SBFigure)
+		end
+	else
+		if state == "crouch" or state == "crouchenter" or state == "crouchidle" or state == "crouchwalk" then
+			setState("idle")
+		end
+	end
+	updateRunBtn()
+	updateCrouchBtn()
+end
+syncCrouchUI = function() updateCrouchBtn() end
+-- <<< SBCrouch <<<
 
 -- ── CHART (FNF .json) ────────────────────────────────────
 -- Parsing is built into reanim.lua (AnimLib.Chart): Psych flat charts
@@ -899,12 +1088,21 @@ m.Init = function(figure)
 	animBox.down  = findBoxAnim("down")
 	animBox.left  = findBoxAnim("left")
 	animBox.right = findBoxAnim("right")
+	animRun = findBoxAnim("run")
+	if animRun then animRun.looped = true end
+	animCrouch = findBoxAnim("crouch")
+	animCrouchIdle = findBoxAnim("crouchidle")
+	animCrouchWalk = findBoxAnim("crouchwalk")
+	if animCrouch then animCrouch.looped = true end
+	if animCrouchIdle then animCrouchIdle.looped = true end
+	if animCrouchWalk then animCrouchWalk.looped = true end
 
 	allAnims = {}
 	for _, a in ipairs({
 		animIdle, animRight, animLeft, animUp, animDown,
 		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
-		animDodge, animDodge2,
+		animDodge, animDodge2, animRun,
+		animCrouch, animCrouchIdle, animCrouchWalk,
 		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack,
 	}) do
 		if a then table.insert(allAnims, a) end
@@ -943,6 +1141,8 @@ m.Init = function(figure)
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
 	botDodges = nil; botDodgeIndex = 1
 	botBlocks = nil; botBlockIndex = 1
+	runMode = false; runBtn = nil
+	crouchMode = false; crouchBtn = nil; crouchEnterUntil = 0
 
 	playMusic(SONGS[currentSong].file)
 
@@ -1101,6 +1301,94 @@ m.Init = function(figure)
 		end
 	end)
 
+	-- ── RUN toggle (free run at 29 + run anim) ───────────────────────────
+	local RUN_W = 110
+	local RUN_H = 30
+	local runButton = Instance.new("TextButton")
+	runButton.Size                   = UDim2.new(0, RUN_W, 0, RUN_H)
+	runButton.Position               = UDim2.new(0.5, -MUSIC_W/2, 1, -(BTN_H + MUSIC_H + 26 + BOT_H + 8 + BOT_H + 8))
+	runButton.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+	runButton.BackgroundTransparency = 0.7
+	runButton.BorderSizePixel        = 0
+	runButton.Text                   = "Run: OFF"
+	runButton.TextColor3             = Color3.new(1, 1, 1)
+	runButton.TextSize               = 13
+	runButton.Font                   = Enum.Font.GothamBold
+	runButton.TextStrokeTransparency = 0.5
+	runButton.AutoButtonColor        = false
+	runButton.Parent                 = sg
+
+	local runStroke = Instance.new("UIStroke")
+	runStroke.Color        = Color3.new(1, 1, 1)
+	runStroke.Transparency = 0.6
+	runStroke.Thickness    = 1
+	runStroke.Parent       = runButton
+
+	local runCorner = Instance.new("UICorner")
+	runCorner.CornerRadius = UDim.new(0, 6)
+	runCorner.Parent       = runButton
+
+	runBtn = runButton
+	updateRunBtn()
+
+	runButton.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			runButton.BackgroundTransparency = 0.4
+			setRunMode(not runMode)
+		end
+	end)
+	runButton.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			updateRunBtn()
+		end
+	end)
+
+	-- ── CROUCH toggle (crouch enter/idle/walk anims + slow crouch move) ──
+	local CROUCH_W = 110
+	local CROUCH_H = 30
+	local crouchButton = Instance.new("TextButton")
+	crouchButton.Size                   = UDim2.new(0, CROUCH_W, 0, CROUCH_H)
+	crouchButton.Position               = UDim2.new(0.5, -MUSIC_W/2 + RUN_W + 8, 1, -(BTN_H + MUSIC_H + 26 + BOT_H + 8 + BOT_H + 8))
+	crouchButton.BackgroundColor3       = Color3.fromRGB(20, 20, 20)
+	crouchButton.BackgroundTransparency = 0.7
+	crouchButton.BorderSizePixel        = 0
+	crouchButton.Text                   = "Crouch: OFF"
+	crouchButton.TextColor3             = Color3.new(1, 1, 1)
+	crouchButton.TextSize               = 13
+	crouchButton.Font                   = Enum.Font.GothamBold
+	crouchButton.TextStrokeTransparency = 0.5
+	crouchButton.AutoButtonColor        = false
+	crouchButton.Parent                 = sg
+
+	local crouchStroke = Instance.new("UIStroke")
+	crouchStroke.Color        = Color3.new(1, 1, 1)
+	crouchStroke.Transparency = 0.6
+	crouchStroke.Thickness    = 1
+	crouchStroke.Parent       = crouchButton
+
+	local crouchCorner = Instance.new("UICorner")
+	crouchCorner.CornerRadius = UDim.new(0, 6)
+	crouchCorner.Parent       = crouchButton
+
+	crouchBtn = crouchButton
+	updateCrouchBtn()
+
+	crouchButton.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			crouchButton.BackgroundTransparency = 0.4
+			setCrouchMode(not crouchMode)
+		end
+	end)
+	crouchButton.InputEnded:Connect(function(input)
+		local t = input.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			updateCrouchBtn()
+		end
+	end)
+
 	-- drop-down list, built lazily so it sits above the other GUI bits
 	-- ScrollingFrame: the height is capped on short screens (iPhone SE) and
 	-- the rest of the songs are reached by scrolling
@@ -1254,6 +1542,8 @@ m.Update = function(dt, figure)
 		setBotStatus("", false)
 	end
 
+	if runMode or crouchMode or cfg.allowWalk then applyRunSpeed(figure) end
+
 	-- long press detected: freeze the rolled anim and loop it until release
 	if not botPlay and heldDir and not locked and pressAnim
 		and (os.clock() - pressTime) >= LONG_PRESS_TIME then
@@ -1266,6 +1556,9 @@ m.Update = function(dt, figure)
 		idleTimer = idleTimer + dt
 		if idleTimer >= IDLE_DELAY then setState("idle") end
 	end
+
+	updateCrouchAnim(figure)
+	updateRunAnim(figure)
 
 	-- bot play: run the current song's chart off the music clock
 	if botPlay and botNotes and bgMusic and bgMusic.IsPlaying then
@@ -1427,7 +1720,8 @@ m.Destroy = function(figure)
 	if h then h.WalkSpeed = 16; h.JumpPower = 50; h.AutoRotate = true end
 
 	animIdle = nil; animRight = nil; animLeft = nil; animUp = nil; animDown = nil
-	animDodge = nil; animDodge2 = nil
+	animDodge = nil; animDodge2 = nil; animRun = nil
+	animCrouch = nil; animCrouchIdle = nil; animCrouchWalk = nil
 	animAttack = nil
 	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 	animBoxAttack = nil
@@ -1439,6 +1733,8 @@ m.Destroy = function(figure)
 	heldDir = nil; locked = false; lockedAnim = nil
 	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
 	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
+	runMode = false; runBtn = nil
+	crouchMode = false; crouchBtn = nil; crouchEnterUntil = 0
 	botDodges = nil; botDodgeIndex = 1
 	botBlocks = nil; botBlockIndex = 1
 	_G._SBFigure = nil

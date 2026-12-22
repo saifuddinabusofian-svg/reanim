@@ -80,6 +80,16 @@ Some chart note kinds are ghost notes the player does not press. Bot Play skips 
 - `applyWalkLock(figure)` falls back to `_G._SBFigure` (the figure `m.Init` stores) when called with no argument; `m.Destroy` still restores `16 / 50 / true`.
 - `.github/patch_allowwalk.py` applies it; `.github/make_allowwalk_test.py` is the test harness.
 
+## Run + Crouch buttons
+
+`modules/silly_billy.lua` adds two on-screen toggle buttons above Bot Play, next to the direction buttons:
+
+- **Run** (`Run: OFF/ON`, `RUN_SPEED = 29`) - sets `WalkSpeed = 29`, `JumpPower = 50`, `AutoRotate = true` while on, and loops the run anim while the humanoid is moving. The run anim is optional and matched loosely in `UhhhhhhReanim/Content/Anims/`: `run.anim` (also `boy run.anim`, `bf run.anim`, `boyfriend run.anim`, `reanimated run.anim`).
+- **Crouch** (`Crouch: OFF/ON`, `CROUCH_SPEED = 8`) - sets `WalkSpeed = 8`, `JumpPower = 0`, `AutoRotate = true` while on. Optional crouch files, matched loosely: `crouch.anim` plays once on entering the crouch (or loops as the crouch pose when there is no idle/walk file), then `crouch idle.anim` loops while still and `crouch walk.anim` loops while moving (`boy crouch...` / `bf crouch...` variants also hit).
+- Run and Crouch cancel each other (turning one on turns the other off). With both off, movement falls back to `Allow walking` (16) or the normal lock (0) when it is off.
+- `m.Update` re-applies run/crouch speed every frame (`if runMode or crouchMode or cfg.allowWalk then applyRunSpeed(figure) end`), so the humanoid stays at 29 or 8 even while `Allow walking` is off. Missing anim files only warn/fall back; they never block the moveset.
+- `.github/patch_run.py` + `.github/patch_crouch.py` apply the buttons/anim logic; `.github/make_move_test.py` is the test harness.
+
 ## Files
 
 - `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.jsong) and the ten mp3s
