@@ -72,6 +72,11 @@ local BOX_ANIM_KEYS = {
 		bfcrouchidle = true, reanimatedcrouchidle = true },
 	crouchwalk = { crouchwalk = true, walkcrouch = true, crouchwalking = true,
 		boycrouchwalk = true, bfcrouchwalk = true, reanimatedcrouchwalk = true },
+	freewalk = { walk = true, walking = true, boywalk = true, bfwalk = true,
+		boywalking = true, bfwalking = true, boyfriendwalk = true, reanimatedwalk = true },
+	freeidle = { idle = true },
+	freeidlealt = { idlealt = true, altidle = true, boyidlealt = true, bfidlealt = true,
+		boyaltidle = true, bfaltidle = true },
 }
 local BOX_ANIM_FILES = {
 	attack = { ASSETS.attack, "boy attack.anim" },
@@ -89,6 +94,10 @@ local BOX_ANIM_FILES = {
 	crouch = { ASSETS.crouch, "boy crouch.anim", "bf crouch.anim", "crouching.anim" },
 	crouchidle = { ASSETS.crouchidle, "boy crouch idle.anim", "bf crouch idle.anim", "idle crouch.anim" },
 	crouchwalk = { ASSETS.crouchwalk, "boy crouch walk.anim", "bf crouch walk.anim", "walk crouch.anim" },
+	freewalk = { "walk.anim", "boy walk.anim", "bf walk.anim", "walking.anim" },
+	freeidle = { "idle.anim" },
+	freeidlealt = { "idle alt.anim", "idle-alt.anim", "idle_alt.anim", "alt idle.anim",
+		"boy idle alt.anim", "bf idle alt.anim" },
 }
 -- songs whose directional + idle anims come from the box set instead of
 -- the boy / reanimated anims (chart names, lowercase, no .json)
@@ -512,6 +521,69 @@ local function setCrouchMode(on)
 end
 syncCrouchUI = function() updateCrouchBtn() end
 -- <<< SBCrouch <<<
+
+-- >>> SBFreeWalk >>>
+-- "Allow walking" (free walk): while the switch is on and Bot Play / Run /
+-- Crouch are not driving, the FNF moveset anims stop and the free-walk set
+-- plays instead: walk.anim loops while the humanoid is moving, idle.anim
+-- loops while standing still, and idle alt.anim is the alternate idle
+-- (50% roll when the idle starts). Files are optional, matched loosely in
+-- UhhhhhhReanim/Content/Anims/; a missing one only falls back.
+local FREE_IDLE_ALT_CHANCE = 0.5
+local animFreeWalk = nil
+local animFreeIdle = nil
+local animFreeIdleAlt = nil
+local freeState = "none" -- none | walk | idle | idlealt
+local freeAnim = nil
+
+local function updateFreeWalkAnim(figure)
+	if botPlay or locked then return end
+	if not cfg.allowWalk or crouchMode or runMode then
+		if freeState ~= "none" then
+			freeState = "none"
+			freeAnim = nil
+			if state == "idle" then setState("idle") end
+		end
+		return
+	end
+	local moving = runMoving(figure)
+	local wantState, wantAnim = nil, nil
+	if moving then
+		if animFreeWalk then
+			wantState, wantAnim = "walk", animFreeWalk
+		elseif animFreeIdle then
+			wantState, wantAnim = "idle", animFreeIdle
+		elseif animFreeIdleAlt then
+			wantState, wantAnim = "idlealt", animFreeIdleAlt
+		end
+	elseif freeState == "idle" and animFreeIdle then
+		wantState, wantAnim = "idle", animFreeIdle
+	elseif freeState == "idlealt" and animFreeIdleAlt then
+		wantState, wantAnim = "idlealt", animFreeIdleAlt
+	elseif animFreeIdleAlt and (not animFreeIdle or math.random() < FREE_IDLE_ALT_CHANCE) then
+		wantState, wantAnim = "idlealt", animFreeIdleAlt
+	elseif animFreeIdle then
+		wantState, wantAnim = "idle", animFreeIdle
+	elseif animFreeIdleAlt then
+		wantState, wantAnim = "idlealt", animFreeIdleAlt
+	end
+	if not wantAnim then
+		if freeState ~= "none" then
+			freeState = "none"
+			freeAnim = nil
+			setState("idle")
+		end
+		return
+	end
+	if freeAnim ~= wantAnim or freeState ~= wantState then
+		freeState = wantState
+		freeAnim = wantAnim
+		wantAnim.looped = true
+		startFresh(wantAnim)
+	end
+	setOnly(wantAnim, false)
+end
+-- <<< SBFreeWalk <<<
 
 -- ── CHART (FNF .json) ────────────────────────────────────
 -- Parsing is built into reanim.lua (AnimLib.Chart): Psych flat charts
@@ -1096,6 +1168,15 @@ m.Init = function(figure)
 	if animCrouch then animCrouch.looped = true end
 	if animCrouchIdle then animCrouchIdle.looped = true end
 	if animCrouchWalk then animCrouchWalk.looped = true end
+	animFreeWalk = findBoxAnim("freewalk")
+	animFreeIdle = findBoxAnim("freeidle")
+	animFreeIdleAlt = findBoxAnim("freeidlealt")
+	if animFreeWalk then animFreeWalk.looped = true end
+	if animFreeIdle then animFreeIdle.looped = true end
+	if animFreeIdleAlt then animFreeIdleAlt.looped = true end
+	if cfg.allowWalk and not (animFreeWalk or animFreeIdle or animFreeIdleAlt) then
+		warn("[SillyBilly] Allow walking is on but no free walk anims found (walk.anim / idle.anim / idle alt.anim)")
+	end
 
 	allAnims = {}
 	for _, a in ipairs({
@@ -1103,6 +1184,7 @@ m.Init = function(figure)
 		animReanim.right, animReanim.left, animReanim.up, animReanim.down,
 		animDodge, animDodge2, animRun,
 		animCrouch, animCrouchIdle, animCrouchWalk,
+		animFreeWalk, animFreeIdle, animFreeIdleAlt,
 		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack,
 	}) do
 		if a then table.insert(allAnims, a) end
@@ -1143,6 +1225,7 @@ m.Init = function(figure)
 	botBlocks = nil; botBlockIndex = 1
 	runMode = false; runBtn = nil
 	crouchMode = false; crouchBtn = nil; crouchEnterUntil = 0
+	freeState = "none"; freeAnim = nil
 
 	playMusic(SONGS[currentSong].file)
 
@@ -1167,10 +1250,10 @@ m.Init = function(figure)
 	mainContainer.Parent                = sg
 
 	local btnDefs = {
-		{ label = "Right", dir = "right", key = Enum.KeyCode.D, fn = function() if not botPlay then setState("right") end end },
-		{ label = "Down",  dir = "down",  key = Enum.KeyCode.S, fn = function() if not botPlay then setState("down")  end end },
-		{ label = "Up",    dir = "up",    key = Enum.KeyCode.W, fn = function() if not botPlay then setState("up")    end end },
-		{ label = "Left",  dir = "left",  key = Enum.KeyCode.A, fn = function() if not botPlay then setState("left")  end end },
+		{ label = "Right", dir = "right", key = Enum.KeyCode.D, fn = function() if not botPlay and not cfg.allowWalk then setState("right") end end },
+		{ label = "Down",  dir = "down",  key = Enum.KeyCode.S, fn = function() if not botPlay and not cfg.allowWalk then setState("down")  end end },
+		{ label = "Up",    dir = "up",    key = Enum.KeyCode.W, fn = function() if not botPlay and not cfg.allowWalk then setState("up")    end end },
+		{ label = "Left",  dir = "left",  key = Enum.KeyCode.A, fn = function() if not botPlay and not cfg.allowWalk then setState("left")  end end },
 	}
 
 	for i, d in ipairs(btnDefs) do
@@ -1559,6 +1642,7 @@ m.Update = function(dt, figure)
 
 	updateCrouchAnim(figure)
 	updateRunAnim(figure)
+	updateFreeWalkAnim(figure)
 
 	-- bot play: run the current song's chart off the music clock
 	if botPlay and botNotes and bgMusic and bgMusic.IsPlaying then
@@ -1722,6 +1806,7 @@ m.Destroy = function(figure)
 	animIdle = nil; animRight = nil; animLeft = nil; animUp = nil; animDown = nil
 	animDodge = nil; animDodge2 = nil; animRun = nil
 	animCrouch = nil; animCrouchIdle = nil; animCrouchWalk = nil
+	animFreeWalk = nil; animFreeIdle = nil; animFreeIdleAlt = nil
 	animAttack = nil
 	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 	animBoxAttack = nil
@@ -1735,6 +1820,7 @@ m.Destroy = function(figure)
 	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
 	runMode = false; runBtn = nil
 	crouchMode = false; crouchBtn = nil; crouchEnterUntil = 0
+	freeState = "none"; freeAnim = nil
 	botDodges = nil; botDodgeIndex = 1
 	botBlocks = nil; botBlockIndex = 1
 	_G._SBFigure = nil
