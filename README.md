@@ -69,6 +69,17 @@ Some chart note kinds are ghost notes the player does not press. Bot Play skips 
 - `botStart` filters the chart notes after dodge/block cues are built from the full list, so `botNotes` only holds clickable notes; the status label shows `- N no-click` when notes were skipped.
 - `.github/patch_noclick.py` applies the skip list + filter; `.github/make_noclick_test.py` is the test harness.
 
+## Allow walking switch (`bf from Fnf` config)
+
+`modules/silly_billy.lua` has the same "Allow walking" switch as the Boyfriend module (`boyfriend_moveset.lua`), inside the `bf from Fnf` moveset config page:
+
+- `local cfg = { allowWalk = false }` (saved: `m.SaveConfig` returns `{ allowWalk = cfg.allowWalk }`, `m.LoadConfig` reads a boolean).
+- `Util_CreateSwitch(parent, "Allow walking", cfg.allowWalk)` in `m.Config`; flipping it sets `cfg.allowWalk` and calls `applyWalkLock()` right away, so the humanoid changes without re-equipping.
+- off (default): `m.Init` / `m.Update` keep `WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false` on the reanim humanoid - the moveset holds you in place.
+- on: the humanoid gets `WalkSpeed = 16`, `JumpPower = 50`, `AutoRotate = true` back and `m.Update` stops zeroing the speeds - free walk while the moveset is active.
+- `applyWalkLock(figure)` falls back to `_G._SBFigure` (the figure `m.Init` stores) when called with no argument; `m.Destroy` still restores `16 / 50 / true`.
+- `.github/patch_allowwalk.py` applies it; `.github/make_allowwalk_test.py` is the test harness.
+
 ## Files
 
 - `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.jsong) and the ten mp3s
