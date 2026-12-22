@@ -26,6 +26,8 @@ on:
       - .github/make_noclick_test.py
       - .github/patch_boxidle.py
       - .github/make_boxidle_test.py
+      - .github/patch_allowwalk.py
+      - .github/make_allowwalk_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -88,6 +90,9 @@ jobs:
       - name: Patch idle box anim loop (box songs)
         run: python3 .github/patch_boxidle.py modules/silly_billy.lua modules/silly_billy.lua
 
+      - name: Patch allow walking switch (bf from Fnf config)
+        run: python3 .github/patch_allowwalk.py modules/silly_billy.lua modules/silly_billy.lua
+
       - name: Verify song wiring
         run: |
           grep -nE "obliterated|ruckus|sporting|target-practice|glitcher|attack.anim|box UP.anim|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
@@ -96,6 +101,8 @@ jobs:
           grep -n "chart.opps" source/reanim.lua modules/silly_billy.lua
           grep -n "noClickKind" modules/silly_billy.lua
           grep -n "idleAnim.looped" modules/silly_billy.lua
+          grep -n "Allow walking" modules/silly_billy.lua
+          grep -n "allowWalk" modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
@@ -164,6 +171,11 @@ jobs:
         run: |
           python3 .github/make_boxidle_test.py
           ./luau-bin/luau .build/test_boxidle.lua
+
+      - name: Run allow walking tests
+        run: |
+          python3 .github/make_allowwalk_test.py
+          ./luau-bin/luau .build/test_allowwalk.lua
 
       - name: Commit results
         run: |
