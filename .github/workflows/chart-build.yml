@@ -28,6 +28,9 @@ on:
       - .github/make_boxidle_test.py
       - .github/patch_allowwalk.py
       - .github/make_allowwalk_test.py
+      - .github/patch_run.py
+      - .github/patch_crouch.py
+      - .github/make_move_test.py
       - .github/workflows/chart-build.yml
 
 permissions:
@@ -93,6 +96,12 @@ jobs:
       - name: Patch allow walking switch (bf from Fnf config)
         run: python3 .github/patch_allowwalk.py modules/silly_billy.lua modules/silly_billy.lua
 
+      - name: Patch run button + run anim
+        run: python3 .github/patch_run.py modules/silly_billy.lua modules/silly_billy.lua
+
+      - name: Patch crouch button + crouch anims
+        run: python3 .github/patch_crouch.py modules/silly_billy.lua modules/silly_billy.lua
+
       - name: Verify song wiring
         run: |
           grep -nE "obliterated|ruckus|sporting|target-practice|glitcher|attack.anim|box UP.anim|ScrollingFrame" modules/silly_billy.lua source/reanim.lua
@@ -103,6 +112,10 @@ jobs:
           grep -n "idleAnim.looped" modules/silly_billy.lua
           grep -n "Allow walking" modules/silly_billy.lua
           grep -n "allowWalk" modules/silly_billy.lua
+          grep -n "RUN_SPEED" modules/silly_billy.lua
+          grep -n "CROUCH_SPEED" modules/silly_billy.lua
+          grep -n "Run: OFF" modules/silly_billy.lua
+          grep -n "Crouch: OFF" modules/silly_billy.lua
 
       - name: Install Luau 0.751
         run: |
@@ -176,6 +189,11 @@ jobs:
         run: |
           python3 .github/make_allowwalk_test.py
           ./luau-bin/luau .build/test_allowwalk.lua
+
+      - name: Run run + crouch tests
+        run: |
+          python3 .github/make_move_test.py
+          ./luau-bin/luau .build/test_move.lua
 
       - name: Commit results
         run: |
