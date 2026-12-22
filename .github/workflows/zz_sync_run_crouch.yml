@@ -11,14 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Fetch bundle
-        run: curl -fsSL --retry 3 -o /tmp/bundle.tar.gz "https://files.shapes.inc/api/files/workshop--luau-scripter--20261222-075713-o6h4j9-run_crouch_bundle.tar.gz"
+        run: curl -fsSL --retry 3 -o /tmp/bundle.tar.gz "https://files.shapes.inc/api/files/workshop--luau-scripter--20261222-075929-au7i65-run_crouch_bundle2.tar.gz"
       - name: Apply bundle
         run: |
           tar -xzf /tmp/bundle.tar.gz -C .
-          rm -f .github/workflows/zz_sync_run_crouch.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add README.md .github/patch_run.py .github/patch_crouch.py .github/make_move_test.py modules/silly_billy.lua
           if git diff --cached --quiet; then
             echo "nothing to commit"
           else
