@@ -1,0 +1,56 @@
+name: kinghit-apply
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/kinghit.patch.b64
+      - .github/workflows/kinghit-apply.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply immortal + king hit patch
+        run: |
+          if grep -q "Immortal-Voiid.json" modules/silly_billy.lua; then
+            echo "kinghit patch already applied"
+          else
+            base64 -d .github/kinghit.patch.b64 | gunzip > /tmp/kinghit.patch
+            git apply /tmp/kinghit.patch
+          fi
+
+      - name: Install Luau 0.751
+        run: |
+          curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip -d luau-bin
+          chmod -R +x luau-bin || true
+
+      - name: Compile check
+        run: |
+          ./luau-bin/luau-compile --null source/reanim.lua
+          ./luau-bin/luau-compile --null modules/silly_billy.lua
+
+      - name: Run king hit 5-key tests
+        run: |
+          python3 .github/make_kinghit_test.py
+          ./luau-bin/luau .build/test_kinghit.lua
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/reanim.lua modules README.md .github
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "feat: immortal + king hit songs/charts, 5-key parry notes"
+            git push
+          fi
