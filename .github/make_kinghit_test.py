@@ -34,6 +34,7 @@ src = Path("source/reanim.lua").read_text(encoding="utf-8")
 mod = Path("modules/silly_billy.lua").read_text(encoding="utf-8")
 chart_code = between(src, "-- >>> UhhhhhhChart >>>", "-- <<< UhhhhhhChart <<<")
 attack_code = between(mod, "-- >>> SBAttack >>>", "-- <<< SBAttack <<<")
+block_code = between(mod, "-- >>> SBBlock >>>", "-- <<< SBBlock <<<")
 
 i = mod.find("-- dodge (Bot Play only): at each dodge time")
 i = mod.rfind(NL, 0, i) + 1
@@ -55,7 +56,7 @@ checks = [
     ("module: parry anim loaded", 'animParry = findBoxAnim("parry")' in mod),
     ("module: 5-key lane mapping", 'if n.col == 0 then dir = "left"' in mod and 'elseif n.col == 4 then dir = "right" end' in mod),
     ("module: 5-key detection", "if maxCol >= 4 then botLanes = 5 else botLanes = 4 end" in mod),
-    ("module: parry branch", 'elseif botLanes == 5 and (n.col == 2 or tostring(n.kind or ""):lower():find("parry", 1, true) ~= nil) then' in mod),
+    ("module: parry branch", "local isParry = (not isAttack) and botLanes == 5" in mod and 'nk:find("parry", 1, true) ~= nil' in mod),
     ("module: parry falls back to attack (box attack on box songs)", "local pAnim = animParry or atkAnim" in mod),
     ("module: parry status count", '.. parries .. " parries' in mod),
     ("module: immortal + king hit are box songs",
@@ -146,7 +147,8 @@ local dodgeHoldMs, dodgeHoldMs2 = 400, 550
 local function pickDodgeAnim() return nil, 0 end
 local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, nowMs, botLanes
 local NOTE_DIRS = { "left", "down", "up", "right" }
-local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+local PRIO_BLOCK, PRIO_NOTE, PRIO_ALT, PRIO_ATTACK, PRIO_DODGE = 1, 2, 3, 4, 5
+locked, lockedAnim, lockedPrio, pressAnim, botHoldUntil = false, nil, 0, nil, nil
 local log = {}
 local __boxSong = false
 local function boxSongActive() return __boxSong end
@@ -155,6 +157,7 @@ local function botRelease()
 		locked = false
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
+	lockedPrio = 0
 	end
 	pressAnim = nil
 	botHoldUntil = nil
@@ -180,10 +183,12 @@ local function botTick(ms, lanes, notes, parryAnim, boxSong, boxAttack)
 	botBlockIndex = 1
 	locked = false
 	lockedAnim = nil
+	lockedPrio = 0
 	botHoldUntil = nil
 	pressAnim = nil
 	log = {}
 """)
+out.append(block_code + NL)
 out.append(update_code + NL)
 out.append(r"""
 	return log

@@ -29,13 +29,18 @@ j = reanim.find("-- <<< UhhhhhhChart <<<")
 assert i >= 0 and j >= 0, "chart block"
 chart_code = reanim[i + len("-- >>> UhhhhhhChart >>>"):j].strip("\n")
 
+i = mod.find("-- >>> SBBlock >>>")
+j = mod.find("-- <<< SBBlock <<<", i)
+assert i >= 0 and j >= 0, "SBBlock block"
+sbblock = mod[i + len("-- >>> SBBlock >>>"):j].strip("\n")
+
 m_assets = mod[mod.find("m.Assets = {"):mod.find("m.Config = function")]
 checks = [
     ("module: both dodge anims in allAnims", "animReanim.down,\n\t\tanimDodge, animDodge2," in mod),
-    ("module: dodge hold skips notes for both anims", "lockedAnim == animDodge2" in mod and "lockedAnim == animDodge" in mod),
+    ("module: dodge is top priority lock", "lockedPrio = PRIO_DODGE" in mod and "canOverride(PRIO_DODGE)" in mod and "local PRIO_DODGE  = 5" in mod),
     ("module: 50/50 pick", "local DODGE_CHANCE = 0.5" in mod and "math.random() < DODGE_CHANCE" in mod and "return animDodge2, dodgeHoldMs2" in mod),
     ("module: status label lists both anims", "ASSETS.dodge2" in mod and "dodges (" in mod),
-    ("module: second hold length from its track", "dodgeHoldMs2 = math.clamp(len * 1000, 150, 800)" in mod),
+    ("module: hold lengths are the full anim track", "dodgeHoldMs2 = animLenMs(animDodge2) or 400" in mod and "dodgeHoldMs = animLenMs(animDodge) or 400" in mod),
     ("module: dodge_2 loaded from DODGE_ANIMS_2", "for _, f in ipairs(DODGE_ANIMS_2) do" in mod),
     ("module: dodge anims stay out of m.Assets", "dodge" not in m_assets.lower()),
     ("module: bot play only", mod.count("BindAction(") == 1),
@@ -133,13 +138,14 @@ ok(chart ~= nil and #chart.notes == 2, "player notes unchanged by marks")
 heads.append(r"""
 local botNotes, botIndex, botDodges, botDodgeIndex, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
-local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+local locked, lockedAnim, lockedPrio, pressAnim, botHoldUntil = false, nil, 0, nil, nil
 local log = {}
 local function botRelease()
 	if locked then
 		locked = false
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
+	lockedPrio = 0
 	end
 	pressAnim = nil
 	botHoldUntil = nil
@@ -155,6 +161,7 @@ local function botTick(ms)
 	nowMs = ms
 	log = {}
 """)
+heads.append(sbblock + '\n')
 heads.append(block_code)
 heads.append(r"""
 	return log
@@ -172,6 +179,7 @@ local function resetRun(notes, dodges, roll, hold2)
 	animDodge2 = { name = "DodgeAnim2", looped = false }
 	locked = false
 	lockedAnim = nil
+	lockedPrio = 0
 	botHoldUntil = nil
 	pressAnim = nil
 	log = {}
@@ -211,18 +219,29 @@ ok(#l == 1 and l[1] == "state:idle" and locked == false, "dodge_2 hold ends at 1
 l = botTick(1100)
 ok(#l == 0, "nothing left")
 
--- two dodges in one song: dodge_2 then dodge
-resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450, 950 }, 0.25)
+-- two dodges in one song: dodge_2 then dodge (second one after the first hold)
+resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450, 1450 }, 0.25)
 l = botTick(450)
 ok(#l == 1 and l[1] == "play:DodgeAnim2", "dodge 1: dodge_2")
+l = botTick(1000)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "dodge 1 hold ends at 1000")
 __roll = 0.75
-l = botTick(950)
+l = botTick(1450)
 ok(#l == 1 and l[1] == "play:DodgeAnim" and lockedAnim == animDodge, "dodge 2: dodge.anim")
-ok(botHoldUntil == 1350, "dodge 2 hold ends at 1350")
-l = botTick(1350)
+ok(botHoldUntil == 1850, "dodge 2 hold ends at 1850")
+l = botTick(1850)
 ok(#l == 1 and l[1] == "state:idle" and botDodgeIndex == 3, "dodge 2 hold ends")
 l = botTick(2000)
 ok(#l == 1 and l[1] == "state:left", "note after both dodges plays")
+
+-- dodge cue inside a dodge hold is skipped: dodge plays its full anim first
+resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450, 950 }, 0.25)
+l = botTick(450)
+ok(#l == 1 and l[1] == "play:DodgeAnim2" and botHoldUntil == 1000, "dodge_2 starts its full hold")
+l = botTick(950)
+ok(#l == 0 and botDodgeIndex == 3 and lockedAnim == animDodge2 and botHoldUntil == 1000, "dodge cue inside the hold is skipped, hold unchanged")
+l = botTick(1000)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "dodge_2 hold still ends at 1000")
 
 -- roll is decided once per dodge time
 resetRun({ { time = 2000, col = 0, sustain = 0 } }, { 450 }, 0.25)

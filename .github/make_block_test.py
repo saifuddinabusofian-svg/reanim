@@ -71,9 +71,10 @@ checks = [
     ("module: alt notes use the reanimated boy anim", "altAnim = animReanim[dir]" in mod),
     ("module: block loop runs before the note loop",
      mod.find("if botBlocks and #botBlocks > 0 then") < mod.find("while botIndex <= #botNotes")),
-    ("module: priority ladder dodge > attack / parry > alt note > block",
+    ("module: priority ladder dodge > attack / parry > alt note > normal note > block",
      "dodge > attack / parry > alt note > block" in mod and "local function highKind(n, lanes)" in mod
-     and "local function dropAltNearHigh(notes)" in mod and "notes = dropAltNearHigh(clicked)" in mod),
+     and "notes = dropAltNearHigh(clicked)" in mod and "local function canOverride(p)" in mod
+     and "local function animLenMs(anim)" in mod and "lockedPrio = PRIO_ATTACK" in mod),
     ("module: parry falls back to box attack on box songs", "local pAnim = animParry or atkAnim" in mod),
     ("reanim: chart.opps exposed", "chart.opps = opps" in reanim
      and "local function opp(t, d, k)" in reanim and "opp(t, d, kind)" in reanim
@@ -184,6 +185,8 @@ end
 out.append(NL + "do" + NL)
 out.append(dodge_code + NL)
 out.append(attack_code + NL)
+out.append("local locked, lockedAnim, lockedPrio, pressAnim, botHoldUntil = false, nil, 0, nil, nil" + NL)
+out.append("local PRIO_BLOCK, PRIO_NOTE, PRIO_ALT, PRIO_ATTACK, PRIO_DODGE = 1, 2, 3, 4, 5" + NL)
 out.append(block_code + NL)
 out.append("""
 animDodge = { name = "DodgeAnim", looped = false }
@@ -203,7 +206,7 @@ dodgeHoldMs = 400
 dodgeHoldMs2 = 550
 local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
-local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+locked, lockedAnim, lockedPrio, botHoldUntil, pressAnim = false, nil, 0, nil, nil
 local log = {}
 local __boxSong = false
 local function boxSongActive() return __boxSong end
@@ -212,6 +215,7 @@ local function botRelease()
 		locked = false
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
+	lockedPrio = 0
 	end
 	pressAnim = nil
 	botHoldUntil = nil
@@ -249,6 +253,7 @@ local function resetRun(notes, dodges, blocks)
 	__boxSong = false
 	locked = false
 	lockedAnim = nil
+	lockedPrio = 0
 	botHoldUntil = nil
 	pressAnim = nil
 	log = {}
@@ -347,6 +352,62 @@ ok(#l == 2 and (l[1] == "play:Block1" or l[1] == "play:Block2") and l[2] == "pla
 -- 14. opponent punch kind still counts as a block cue
 local pTimes = buildBlockTimes({}, { { time = 200, col = 0, kind = "Orange Normal Punch" } })
 ok(#pTimes == 1 and pTimes[1].time == 200, "opponent punch kind counts as a block cue")
+
+
+-- 15. anim override: alt note locks the reanim anim for its full track length
+resetRun({ { time = 100, col = 0, sustain = 0, kind = "alt note" }, { time = 300, col = 1, sustain = 0 } }, {}, {})
+animReanim.left = { name = "ReLeft", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:ReLeft" and locked == true and lockedPrio == PRIO_ALT, "alt note locks the reanim anim (alt priority)")
+ok(botHoldUntil == 600, "alt lock is the full track length (500 ms)")
+l = botTick(300)
+ok(#l == 0 and botIndex == 3 and locked == true, "plain note inside the alt lock is skipped")
+l = botTick(600)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "alt lock ends at 600")
+animReanim.left = { name = "ReLeft", looped = false }
+
+-- 16. attack overrides an alt lock (higher beats lower) and keeps its own full length
+resetRun({ { time = 100, col = 0, sustain = 0, kind = "alt note" }, { time = 300, col = 1, sustain = 0, kind = "Blue Serious Punch" } }, {}, {})
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:ReLeft", "alt starts first")
+l = botTick(300)
+ok(#l == 1 and l[1] == "play:AttackAnim" and locked == true and lockedPrio == PRIO_ATTACK, "attack overrides the alt lock")
+ok(botHoldUntil == 800, "attack lock is the full track length (500 ms)")
+
+-- 17. alt note is skipped inside an attack lock (lower priority)
+resetRun({ { time = 100, col = 1, sustain = 0, kind = "Blue Serious Punch" }, { time = 300, col = 0, sustain = 0, kind = "alt note" } }, {}, {})
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:AttackAnim" and botHoldUntil == 600, "attack starts with its full track length")
+l = botTick(300)
+ok(#l == 0 and botIndex == 3 and lockedAnim == animAttack, "alt note inside the attack lock is skipped")
+
+-- 18. a second attack note inside the attack lock is skipped too (same priority)
+resetRun({ { time = 100, col = 1, sustain = 0, kind = "Blue Serious Punch" }, { time = 300, col = 2, sustain = 0, kind = "Orange Normal Punch" } }, {}, {})
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:AttackAnim", "first attack plays")
+l = botTick(300)
+ok(#l == 0 and botIndex == 3, "second attack at the same priority is skipped (first plays its full anim)")
+l = botTick(600)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "attack lock ends at 600")
+
+-- 19. after the attack lock ends the next attack note plays normally
+resetRun({ { time = 100, col = 1, sustain = 0, kind = "Blue Serious Punch" }, { time = 600, col = 2, sustain = 0, kind = "Orange Normal Punch" } }, {}, {})
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:AttackAnim" and botHoldUntil == 600, "attack lock holds until 600")
+l = botTick(600)
+ok(#l == 2 and l[1] == "state:idle" and l[2] == "play:AttackAnim", "next attack note plays once the lock has ended")
+
+-- 20. dodge still overrides an attack lock (top priority)
+resetRun({ { time = 100, col = 1, sustain = 0, kind = "Blue Serious Punch" } }, { 300 }, {})
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:AttackAnim", "attack starts")
+l = botTick(300)
+ok(#l == 1 and (l[1] == "play:DodgeAnim" or l[1] == "play:DodgeAnim2"), "dodge overrides the attack lock")
 
 print(string.format("block tests: %d passed, %d failed", passed, failed))
 if failed > 0 then error("block tests failed") end

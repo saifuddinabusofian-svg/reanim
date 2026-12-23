@@ -43,6 +43,11 @@ block = mod[i:j].rstrip().split(NL)
 assert block[-1].strip() == "end", "dodge block tail"
 block_code = NL.join(ln[1:] if ln.startswith(TAB) else ln for ln in block[:-1])
 
+i = mod.find("-- >>> SBBlock >>>")
+j = mod.find("-- <<< SBBlock <<<", i)
+assert i >= 0 and j >= 0, "SBBlock block"
+sbblock = mod[i + len("-- >>> SBBlock >>>"):j].strip(NL)
+
 m_assets = mod[mod.find("m.Assets = {"):mod.find("m.Config = function")]
 
 checks = [
@@ -248,7 +253,8 @@ dodgeHoldMs2 = 550
 
 local botNotes, botIndex, botDodges, botDodgeIndex, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
-local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+local PRIO_BLOCK, PRIO_NOTE, PRIO_ALT, PRIO_ATTACK, PRIO_DODGE = 1, 2, 3, 4, 5
+local locked, lockedAnim, lockedPrio, pressAnim, botHoldUntil = false, nil, 0, nil, nil
 local log = {}
 local __boxSong = false
 local function boxSongActive() return __boxSong end
@@ -257,6 +263,7 @@ local function botRelease()
 		locked = false
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
+	lockedPrio = 0
 	end
 	pressAnim = nil
 	botHoldUntil = nil
@@ -272,6 +279,7 @@ local function botTick(ms)
 	nowMs = ms
 	log = {}
 """)
+out.append(sbblock + NL)
 out.append(block_code)
 out.append("""
 	return log
@@ -292,6 +300,7 @@ local function resetRun(notes, dodges)
 	__boxSong = false
 	locked = false
 	lockedAnim = nil
+	lockedPrio = 0
 	botHoldUntil = nil
 	pressAnim = nil
 	log = {}
@@ -304,9 +313,12 @@ resetRun({
 })
 local l = botTick(100)
 ok(#l == 1 and l[1] == "play:AttackAnim", "punch note -> attack.anim (no direction pose)")
-ok(locked == false and animAttack.looped == false, "one-shot punch does not lock")
+ok(locked == true and lockedAnim == animAttack and lockedPrio == PRIO_ATTACK, "one-shot punch locks attack (higher priority plays its full anim)")
+ok(animAttack.looped == false and botHoldUntil == 500, "one-shot punch holds for its clip length (400 ms fallback)")
 l = botTick(400)
-ok(#l == 1 and l[1] == "state:down", "next plain note still plays its direction")
+ok(#l == 0 and botIndex == 3 and locked == true, "plain note inside the attack lock is skipped (lower priority)")
+l = botTick(500)
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "attack lock ends at 500")
 
 -- every punch kind hits attack.anim outside box songs
 for _, kind in ipairs({ "Orange Normal Punch", "Kill Blue", "Fake Kill Blue", "White Normal Punch" }) do
@@ -336,7 +348,7 @@ l = botTick(1300)
 ok(#l == 1 and l[1] == "state:idle" and locked == false, "attack hold ends at 1300")
 ok(animAttack.looped == false, "attack loop stops when the hold ends")
 
--- a chart note during the attack hold interrupts it (same as a direction sustain)
+-- a chart note inside the attack hold is skipped (attack is higher priority)
 resetRun({
 	{ time = 500, col = 2, sustain = 800, kind = "Orange Normal Punch" },
 	{ time = 900, col = 0, sustain = 0 },
@@ -344,10 +356,10 @@ resetRun({
 l = botTick(500)
 ok(#l == 1 and l[1] == "play:AttackAnim" and locked == true, "held punch starts the attack hold")
 l = botTick(900)
-ok(#l == 1 and l[1] == "state:left" and locked == false, "note inside the attack hold interrupts it with its direction")
-ok(animAttack.looped == false and botHoldUntil == nil, "interrupt clears the attack hold")
+ok(#l == 0 and botIndex == 3 and locked == true, "note inside the attack hold is skipped")
+ok(animAttack.looped == true and botHoldUntil == 1300, "attack hold keeps running through the skipped note")
 l = botTick(1300)
-ok(#l == 0, "no idle after an interrupted hold")
+ok(#l == 1 and l[1] == "state:idle" and locked == false, "attack hold ends at 1300")
 
 -- no attack anim loaded: punch notes fall back to the direction pose
 resetRun({ { time = 200, col = 3, sustain = 0, kind = "Blue Serious Punch" } })
@@ -372,7 +384,7 @@ resetRun({
 l = botTick(100)
 ok(#l == 1 and l[1] == "state:left" and botHoldUntil == 1100, "sustain holds until 1100")
 l = botTick(300)
-ok(#l == 1 and l[1] == "play:AttackAnim" and locked == false, "punch interrupts the sustain with attack.anim")
+ok(#l == 1 and l[1] == "play:AttackAnim" and locked == true and lockedPrio == PRIO_ATTACK and botHoldUntil == 700, "punch interrupts the sustain with attack.anim and locks for its full length")
 
 -- box songs: punch notes play box attack.anim, not attack.anim
 resetRun({
@@ -382,9 +394,12 @@ resetRun({
 __boxSong = true
 local lb = botTick(100)
 ok(#lb == 1 and lb[1] == "play:BoxAttackAnim", "box song punch -> box attack.anim (no direction pose)")
-ok(locked == false and animAttack.looped == false and animBoxAttack.looped == false, "one-shot box punch does not lock")
+ok(locked == true and lockedAnim == animBoxAttack and lockedPrio == PRIO_ATTACK, "one-shot box punch locks box attack (full anim length)")
+ok(animAttack.looped == false and animBoxAttack.looped == false and botHoldUntil == 500, "box attack holds for its clip length (400 ms fallback)")
 lb = botTick(400)
-ok(#lb == 1 and lb[1] == "state:down", "next plain note in a box song plays its box direction")
+ok(#lb == 0 and botIndex == 3 and locked == true, "plain note inside the box attack lock is skipped")
+lb = botTick(500)
+ok(#lb == 1 and lb[1] == "state:idle" and locked == false, "box attack lock ends at 500")
 
 -- every punch kind on a box song hits box attack.anim
 for _, kind in ipairs({ "Orange Normal Punch", "Kill Blue", "Fake Kill Blue", "White Normal Punch" }) do

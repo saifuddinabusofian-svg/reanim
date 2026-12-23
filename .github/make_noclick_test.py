@@ -128,6 +128,8 @@ out.append(NL + "do" + NL)
 out.append(click_code + NL)
 out.append(dodge_code + NL)
 out.append(attack_code + NL)
+out.append("local locked, lockedAnim, lockedPrio, pressAnim, botHoldUntil = false, nil, 0, nil, nil" + NL)
+out.append("local PRIO_BLOCK, PRIO_NOTE, PRIO_ALT, PRIO_ATTACK, PRIO_DODGE = 1, 2, 3, 4, 5" + NL)
 out.append(block_code + NL)
 out.append(r"""
 animDodge = { name = "DodgeAnim", looped = false }
@@ -145,7 +147,7 @@ dodgeHoldMs = 400
 dodgeHoldMs2 = 550
 local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, nowMs
 local NOTE_DIRS = { "left", "down", "up", "right" }
-local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
+locked, lockedAnim, lockedPrio, botHoldUntil, pressAnim = false, nil, 0, nil, nil
 local log = {}
 local function boxSongActive() return false end
 local function botRelease()
@@ -153,6 +155,7 @@ local function botRelease()
 		locked = false
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
+	lockedPrio = 0
 	end
 	pressAnim = nil
 	botHoldUntil = nil
@@ -190,6 +193,7 @@ local function resetRun(list)
 	botBlockIndex = 1
 	locked = false
 	lockedAnim = nil
+	lockedPrio = 0
 	botHoldUntil = nil
 	pressAnim = nil
 	log = {}

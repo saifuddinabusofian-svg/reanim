@@ -235,6 +235,7 @@ local pressDir, pressTime, pressAnim = nil, 0, nil
 local heldDir    = nil
 local locked     = false
 local lockedAnim = nil
+local lockedPrio = 0 -- priority of the anim holding the lock (0 = none)
 
 -- bot play: auto-plays the current song's FNF chart (chart only runs while this is on)
 local botPlay      = false
@@ -896,6 +897,35 @@ local function dropAltNearHigh(notes)
 	end
 	return out
 end
+
+-- anim override (Bot Play): a cue that starts an anim keeps it on screen for
+-- the anim's full track length. while that anim runs, a cue with a higher
+-- priority overrides it; the same or lower priority is skipped. a block hold
+-- and a plain-note sustain are not protected: any note still cuts them off.
+-- ladder: dodge > attack / parry > alt note > normal note > block
+local PRIO_BLOCK  = 1
+local PRIO_NOTE   = 2
+local PRIO_ALT    = 3
+local PRIO_ATTACK = 4
+local PRIO_DODGE  = 5
+
+-- full length of an anim's track in ms (nil when it has no track)
+local function animLenMs(anim)
+	local ok, len = pcall(function()
+		local tr = anim and anim.track
+		return tr and (tr.Time or tr.Duration or tr.time)
+	end)
+	if ok and type(len) == "number" and len > 0 then return len * 1000 end
+	return nil
+end
+
+-- can a cue of priority p play now? a higher priority cuts the locked anim
+-- short; a block hold / plain sustain gives way to any note
+local function canOverride(p)
+	if not locked then return true end
+	if (lockedPrio or 0) <= PRIO_NOTE then return p >= PRIO_NOTE end
+	return p > lockedPrio
+end
 -- <<< SBBlock <<<
 
 -- >>> SBClick >>>
@@ -959,6 +989,7 @@ local function botRelease()
 		if lockedAnim then lockedAnim.looped = false end
 		lockedAnim = nil
 	end
+	lockedPrio = 0
 	pressAnim = nil
 	pressDir = nil
 	heldDir = nil
@@ -1288,26 +1319,8 @@ m.Init = function(figure)
 	local h = figure:FindFirstChildOfClass("Humanoid")
 	if h then applyWalkLock(figure) end
 
-	dodgeHoldMs = 400
-	if animDodge then
-		local okLen, len = pcall(function()
-			local tr = animDodge.track
-			return tr and (tr.Time or tr.Duration or tr.time)
-		end)
-		if okLen and type(len) == "number" and len > 0 then
-			dodgeHoldMs = math.clamp(len * 1000, 150, 800)
-		end
-	end
-	dodgeHoldMs2 = 400
-	if animDodge2 then
-		local okLen, len = pcall(function()
-			local tr = animDodge2.track
-			return tr and (tr.Time or tr.Duration or tr.time)
-		end)
-		if okLen and type(len) == "number" and len > 0 then
-			dodgeHoldMs2 = math.clamp(len * 1000, 150, 800)
-		end
-	end
+	dodgeHoldMs = animLenMs(animDodge) or 400
+	dodgeHoldMs2 = animLenMs(animDodge2) or 400
 
 	waitingIdle = false; idleTimer = 0
 	pressDir = nil; pressAnim = nil; heldDir = nil
@@ -1749,15 +1762,15 @@ m.Update = function(dt, figure)
 		botLastMs = nowMs
 
 		-- dodge (Bot Play only): at each dodge time play a dodge anim
-		-- (dodge.anim, or dodge_2.anim on a 50% roll) and hold it for its
-		-- length; chart notes inside the hold are skipped
+		-- (dodge.anim, or dodge_2.anim on a 50% roll). top priority: it keeps
+		-- the anim for its full length, nothing lower overrides it
 		if botDodges then
 			local due = false
 			while botDodgeIndex <= #botDodges and nowMs >= botDodges[botDodgeIndex] do
 				botDodgeIndex = botDodgeIndex + 1
 				due = true
 			end
-			if due then
+			if due and canOverride(PRIO_DODGE) then
 				local da, hold = pickDodgeAnim()
 				if da then
 					if locked then botRelease() end
@@ -1765,6 +1778,7 @@ m.Update = function(dt, figure)
 					locked = true
 					lockedAnim = da
 					lockedAnim.looped = false
+					lockedPrio = PRIO_DODGE
 					botHoldUntil = nowMs + hold
 				end
 			end
@@ -1776,7 +1790,7 @@ m.Update = function(dt, figure)
 		end
 
 		-- opponent block (box songs): an opponent note makes the player play a
-		-- block anim; same timestamp priority: dodge > alt note > block
+		-- block anim; bottom priority, so any note overrides it
 		if botBlocks and #botBlocks > 0 then
 			local bAlt, bBlock = nil, false
 			while botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex].time do
@@ -1788,11 +1802,13 @@ m.Update = function(dt, figure)
 					bBlock = true
 				end
 			end
-			if not locked and (bAlt or bBlock) then
+			if bAlt or bBlock then
 				local ba = nil
+				local bPrio = PRIO_BLOCK
 				if bAlt then
 					local bDir = NOTE_DIRS[bAlt.col + 1]
 					if bDir and animReanim then ba = animReanim[bDir] end
+					if ba then bPrio = PRIO_ALT end
 				end
 				if not ba and animBlock and #animBlock > 0 then
 					if #animBlock == 1 then
@@ -1801,20 +1817,14 @@ m.Update = function(dt, figure)
 						ba = animBlock[math.random(#animBlock)]
 					end
 				end
-				if ba then
+				if ba and canOverride(bPrio) then
+					if locked then botRelease() end
 					forcePlay(ba, true)
 					locked = true
 					lockedAnim = ba
 					lockedAnim.looped = false
-					local bHold = 400
-					local bOk, bLen = pcall(function()
-						local tr = ba.track
-						return tr and (tr.Time or tr.Duration or tr.time)
-					end)
-					if bOk and type(bLen) == "number" and bLen > 0 then
-						bHold = math.clamp(bLen * 1000, 150, 800)
-					end
-					botHoldUntil = nowMs + bHold
+					lockedPrio = bPrio
+					botHoldUntil = nowMs + (animLenMs(ba) or 400)
 				end
 			end
 		end
@@ -1822,65 +1832,91 @@ m.Update = function(dt, figure)
 		while botIndex <= #botNotes and botNotes[botIndex].time <= nowMs do
 			local n = botNotes[botIndex]
 			botIndex = botIndex + 1
-			if not (locked and (lockedAnim == animDodge or lockedAnim == animDodge2)) then
-				local atkAnim = animAttack
-				if animBoxAttack and boxSongActive() then atkAnim = animBoxAttack end
-				if atkAnim and attackKind(n.kind) then
+			local atkAnim = animAttack
+			if animBoxAttack and boxSongActive() then atkAnim = animBoxAttack end
+			local nk = tostring(n.kind or ""):lower()
+			local isAttack = atkAnim ~= nil and attackKind(n.kind)
+			local isParry = (not isAttack) and botLanes == 5
+				and (n.col == 2 or nk:find("parry", 1, true) ~= nil)
+			local dir
+			if botLanes == 5 then
+				if n.col == 0 then dir = "left"
+				elseif n.col == 1 then dir = "down"
+				elseif n.col == 3 then dir = "up"
+				elseif n.col == 4 then dir = "right" end
+			else
+				dir = NOTE_DIRS[n.col + 1]
+			end
+			local altAnim = nil
+			if dir and nk ~= "" and nk:find("alt", 1, true) ~= nil and animReanim then
+				altAnim = animReanim[dir]
+			end
+			-- cue priority: attack / parry > alt note > plain note
+			local prio = PRIO_NOTE
+			if isAttack then prio = PRIO_ATTACK
+			elseif isParry and (animParry or atkAnim) then prio = PRIO_ATTACK
+			elseif altAnim then prio = PRIO_ALT end
+
+			if canOverride(prio) then
+				if isAttack then
 					-- punch notes play attack.anim once (box attack.anim while a
 					-- box song is on), looped while the note is held, instead
-					-- of the direction pose
+					-- of the direction pose; a one-shot keeps its full length
 					if locked then botRelease() end
 					forcePlay(atkAnim, true)
+					locked = true
+					lockedAnim = atkAnim
+					lockedPrio = PRIO_ATTACK
 					if n.sustain > 0 then
-						locked = true
-						lockedAnim = atkAnim
 						atkAnim.looped = true
 						botHoldUntil = n.time + n.sustain
+					else
+						atkAnim.looped = false
+						botHoldUntil = nowMs + (animLenMs(atkAnim) or 400)
 					end
-				elseif botLanes == 5 and (n.col == 2 or tostring(n.kind or ""):lower():find("parry", 1, true) ~= nil) then
+				elseif isParry then
 					-- 5-key centre lane (ParryNote): parry.anim, falling back to attack.anim
 					local pAnim = animParry or atkAnim
 					if pAnim then
 						if locked then botRelease() end
 						forcePlay(pAnim, true)
+						locked = true
+						lockedAnim = pAnim
+						lockedPrio = PRIO_ATTACK
 						if n.sustain > 0 then
-							locked = true
-							lockedAnim = pAnim
 							pAnim.looped = true
 							botHoldUntil = n.time + n.sustain
-						end
-					end
-				else
-					local dir
-					if botLanes == 5 then
-						if n.col == 0 then dir = "left"
-						elseif n.col == 1 then dir = "down"
-						elseif n.col == 3 then dir = "up"
-						elseif n.col == 4 then dir = "right" end
-					else
-						dir = NOTE_DIRS[n.col + 1]
-					end
-					if dir then
-						if locked then botRelease() end
-						local nk = tostring(n.kind or ""):lower()
-						local altAnim = nil
-						if nk ~= "" and nk:find("alt", 1, true) ~= nil and animReanim then
-							altAnim = animReanim[dir]
-						end
-						if altAnim then
-							-- alt note: the reanimated boy anim straight (no box / reanimated roll)
-							state = dir
-							pressDir = dir
-							pressTime = os.clock()
-							pressAnim = altAnim
-							heldDir = dir
-							forcePlay(altAnim, true)
 						else
-							setState(dir)
+							pAnim.looped = false
+							botHoldUntil = nowMs + (animLenMs(pAnim) or 400)
 						end
+					end
+				elseif dir then
+					if locked then botRelease() end
+					if altAnim then
+						-- alt note: the reanimated boy anim straight (no box / reanimated roll)
+						state = dir
+						pressDir = dir
+						pressTime = os.clock()
+						pressAnim = altAnim
+						heldDir = dir
+						forcePlay(altAnim, true)
+						locked = true
+						lockedAnim = altAnim
+						lockedPrio = PRIO_ALT
+						if n.sustain > 0 then
+							altAnim.looped = true
+							botHoldUntil = n.time + n.sustain
+						else
+							altAnim.looped = false
+							botHoldUntil = nowMs + (animLenMs(altAnim) or 400)
+						end
+					else
+						setState(dir)
 						if n.sustain > 0 then
 							locked = true
 							lockedAnim = pressAnim
+							lockedPrio = PRIO_NOTE
 							if lockedAnim then lockedAnim.looped = true end
 							botHoldUntil = n.time + n.sustain
 						end
@@ -1889,7 +1925,6 @@ m.Update = function(dt, figure)
 			end
 		end
 	end
-
 	local now = os.clock()
 	for _, a in ipairs(allAnims) do
 		if a and a.weight > 0 then
