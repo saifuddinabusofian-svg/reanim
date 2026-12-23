@@ -28,7 +28,7 @@ The silly_billy songs download from this repo's `content/` folder into `UhhhhhhR
 - `glitcher.mp3` -> `glitcher.mp3`
 - `sporting reanim.mp3` -> `sporting reanim.mp3`
 
-All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
+All twelve mp3s sit in `content/` and get pulled automatically; any mp3 already in `UhhhhhhReanim/Content/Sounds/` with the local name is used as-is.
 
 ## Bot Play dodge
 
@@ -45,7 +45,7 @@ All ten mp3s sit in `content/` and get pulled automatically; any mp3 already in 
 - `attack.anim` plays in Bot Play instead of the direction pose on punch notes: chart kinds containing `punch` or `kill` (`Blue Serious Punch`, `Orange Serious Punch`, `White Normal Punch`, `Blue Normal Punch`, `Orange Normal Punch`, `Kill Blue`, `Fake Kill Blue`). That is the attack anim for every song outside `BOX_SONGS`. A held punch note (sustain) loops it until the hold ends; a later note interrupts it like a direction sustain. Missing `attack.anim` just falls back to the direction pose.
 - `box attack.anim` is the second attack anim, used only while one of the three `BOX_SONGS` is selected: a punch note on `boxing match`, `ballin` or `sporting reanim` plays `box attack.anim` instead of `attack.anim` (same punch/kill kinds, same hold loop, same interrupt rules). If `box attack.anim` is missing, those songs fall back to `attack.anim`; if that is missing too, the direction pose. In Bot Play the status label shows the chosen attack anim as `play:AttackAnim` / `play:BoxAttackAnim` in the test harness, and in game the anim plays once (looped while held).
 - `attack.anim`, `box attack.anim`, the box anims and the dodge anims stay out of `m.Assets`, so a missing one can never block the moveset from starting.
-- The song drop-down is a `ScrollingFrame`: it shows at most 6 rows (flips above the song bar when there is not enough room below, clamps to the screen width) and scrolls through all ten songs, opening scrolled to the selected one. That is the iPhone SE fix - the old fixed-height list ran off the top of a short screen.
+- The song drop-down is a `ScrollingFrame`: it shows at most 6 rows (flips above the song bar when there is not enough room below, clamps to the screen width) and scrolls through all twelve songs, opening scrolled to the selected one. That is the iPhone SE fix - the old fixed-height list ran off the top of a short screen.
 - `.github/patch_box.py` applies the box anims / attack anim / scrolling drop-down during the `chart-build` workflow, `.github/patch_boxattack.py` adds `box attack.anim`, and `.github/make_box_test.py` is the box test harness.
 
 ## Opponent block anims + alt notes (box songs)
@@ -90,9 +90,19 @@ Some chart note kinds are ghost notes the player does not press. Bot Play skips 
 - `m.Update` re-applies run/crouch speed every frame (`if runMode or crouchMode or cfg.allowWalk then applyRunSpeed(figure) end`), so the humanoid stays at 29 or 8 even while `Allow walking` is off. Missing anim files only warn/fall back; they never block the moveset.
 - `.github/patch_run.py` + `.github/patch_crouch.py` apply the buttons/anim logic; `.github/make_move_test.py` is the test harness.
 
+## 5-key charts / Immortal + King Hit
+
+Two more songs are wired in `modules/silly_billy.lua`: `immortal` (`Immortal-Voiid.json` + `Immortal.mp3`) and `king hit` (`King Hit-Voiid.json` + `King Hit.mp3`). Both come from the repo's `content/` folder.
+
+- `source/reanim.lua` `AnimLib.Chart` supports the Psych multi-key layout: `playerKeyCount` (active side lanes first) and `keyCount` (opponent side lanes). `Immortal` is 4-key. `King Hit` is 5-key on the player side (`playerKeyCount = 5`, `keyCount = 4`): lane 0 left, 1 down, 2 centre `ParryNote`, 3 up, 4 right; opponent lanes 0-3.
+- Chart notes with 5 fields `[time, col, sustain, type, kind]` take the kind from slot 5; older 4-field `[time, col, sustain, kind]` charts still work.
+- In Bot Play, `King Hit`'s 18 `ParryNote`s play `parry.anim` (also tries `boy parry.anim` / `bf parry.anim`), falling back to `attack.anim` if it is missing; optional, so a missing file only warns. Its 350 `Wiik3Punch` notes play `attack.anim` (punch kind matching).
+- `Immortal`'s 103 `Wiik3Punch` notes play `attack.anim`; no dodge or parry cues in either chart.
+- `.github/make_kinghit_test.py` is the chart + 5-key Bot Play test harness.
+
 ## Files
 
-- `content/` - the ten FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.jsong) and the ten mp3s
+- `content/` - the twelve FNF charts (`huggy_music.json`, `mathismath.json`, `im-ballin-bro.json`, `im-boxing-match-man.json`, `obliterated-chart-erect.json`, `ruckus-hard.json`, `sporting-hard.json`, `target-practice-hard.json`, `glitcher-hard.json`, `sporting-hard-reanim.jsong) and the twelve mp3s
 - `modules/silly_billy.lua` - FNF moveset; Bot Play uses `AnimLib.Chart.Find` on the chart names in `SONGS`
 - `source/reanim.lua` - patched reanim (`Track.fromjson`/`tojson`, `.json` sniff, `AnimLib.Chart`, tolerant `AssetEnsure`, `UhhhhhhChartMedia` song downloads)
 - `.github/` - the patch scripts + `chart-build` workflow that rebuilds the above

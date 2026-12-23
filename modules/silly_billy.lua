@@ -25,6 +25,7 @@ local ASSETS = {
 	crouchidle = "crouch idle.anim", -- looped while crouched and still
 	crouchwalk = "crouch walk.anim", -- looped while crouched and moving
 	attack = "attack.anim", -- Bot Play attack anim (punch notes)
+	parry = "parry.anim", -- Bot Play parry anim (5-key centre lane ParryNote; falls back to attack.anim)
 	boxattack = "box attack.anim", -- Bot Play attack anim while a box song is on
 	block = "box block.anim", -- Bot Play opponent block anims (box songs)
 	box = {
@@ -54,6 +55,7 @@ local DODGE_ANIMS_2 = { ASSETS.dodge2, "boy dodge 2.anim" }
 -- >>> SBBox >>>
 local BOX_ANIM_KEYS = {
 	attack = { attack = true, boyattack = true },
+	parry = { parry = true, boyparry = true, bfparry = true, parrynote = true, boyparrynote = true },
 	boxattack = { boxattack = true },
 	block  = { block = true, boxblock = true, boyboxblock = true },
 	block1 = { block1 = true, boxblock1 = true },
@@ -80,6 +82,7 @@ local BOX_ANIM_KEYS = {
 }
 local BOX_ANIM_FILES = {
 	attack = { ASSETS.attack, "boy attack.anim" },
+	parry = { ASSETS.parry, "boy parry.anim", "bf parry.anim", "parrynote.anim" },
 	boxattack = { ASSETS.boxattack, "boy box attack.anim" },
 	block  = { ASSETS.block, "boy box block.anim", "block.anim" },
 	block1 = { "box block 1.anim", "block 1.anim" },
@@ -125,6 +128,8 @@ local SONGS = {
 	{ label = "devil's gambit", file = "devils-gambit.mp3", chart = "devils-gambit-chart.json" },
 	{ label = "knockout", file = "knockout.mp3", chart = "knockout-chart.json" },
 	{ label = "nightmare run", file = "nightmare-run.mp3", chart = "nightmare-run-chart.json" },
+	{ label = "immortal", file = "immortal.mp3", chart = "Immortal-Voiid.json" },
+	{ label = "king hit", file = "king hit.mp3", chart = "King Hit-Voiid.json" },
 }
 local currentSong = 1
 
@@ -204,6 +209,7 @@ local animIdle, animRight, animLeft, animUp, animDown
 local animDodge = nil
 local animDodge2 = nil
 local animAttack = nil
+local animParry = nil
 local animBoxAttack = nil
 local animBlock = {}
 local animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
@@ -230,6 +236,7 @@ local lockedAnim = nil
 
 -- bot play: auto-plays the current song's FNF chart (chart only runs while this is on)
 local botPlay      = false
+local botLanes     = 4
 local botNotes     = nil
 local botIndex     = 1
 local botHoldUntil = nil
@@ -773,6 +780,11 @@ local function attackKind(k)
 	if s == "" then return false end
 	return s:find("punch", 1, true) ~= nil or s:find("kill", 1, true) ~= nil
 end
+local function parryKind(k)
+	local s = tostring(k or ""):lower()
+	if s == "" then return false end
+	return s:find("parry", 1, true) ~= nil
+end
 -- <<< SBAttack <<<
 
 -- >>> SBBlock >>>
@@ -909,6 +921,7 @@ local function botStart()
 	setState("idle")
 	botBlocks = nil
 	botBlockIndex = 1
+	botLanes = 4
 	local song = SONGS[currentSong]
 	local notes, info, events, marks, opps = loadChart(song)
 	if not notes then
@@ -936,6 +949,17 @@ local function botStart()
 	end
 	notes = clicked
 	botNotes = notes
+	local maxCol = 0
+	for _, n in ipairs(notes) do
+		if type(n) == "table" and type(n.col) == "number" and n.col > maxCol then maxCol = n.col end
+	end
+	if maxCol >= 4 then botLanes = 5 else botLanes = 4 end
+	local parries = 0
+	for _, n in ipairs(notes) do
+		if type(n) == "table" and botLanes == 5 and (n.col == 2 or parryKind(n.kind)) then
+			parries = parries + 1
+		end
+	end
 	botDodgeIndex = 1
 	local dodgeCount = #botDodges
 	if skipped > 0 then
@@ -955,6 +979,17 @@ local function botStart()
 		else
 			info = tostring(info) .. " (dodge anim missing: " .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")"
 			warn("[SillyBilly] dodge anim not found (" .. ASSETS.dodge .. " / " .. ASSETS.dodge2 .. ")")
+		end
+	end
+	if parries > 0 then
+		if animParry then
+			info = tostring(info) .. " + " .. parries .. " parries (" .. ASSETS.parry .. ")"
+		elseif animAttack then
+			info = tostring(info) .. " + " .. parries .. " parries (parry anim missing: " .. ASSETS.parry .. " -> " .. ASSETS.attack .. ")"
+			warn("[SillyBilly] parry anim not found (" .. ASSETS.parry .. "); using " .. ASSETS.attack)
+		else
+			info = tostring(info) .. " + " .. parries .. " parries (parry anim missing: " .. ASSETS.parry .. ")"
+			warn("[SillyBilly] parry anim not found (" .. ASSETS.parry .. ")")
 		end
 	end
 	if boxSongActive() then
@@ -1007,6 +1042,7 @@ local function setBotPlay(on)
 		setState("idle")
 		botBlocks = nil
 		botBlockIndex = 1
+		botLanes = 4
 		setBotStatus("", false)
 	end
 	updateBotBtn()
@@ -1142,6 +1178,7 @@ m.Init = function(figure)
 		return nil
 	end
 	animAttack = findBoxAnim("attack")
+	animParry = findBoxAnim("parry")
 	animBoxAttack = findBoxAnim("boxattack")
 	animBlock = {}
 	for _, slot in ipairs({ "block", "block1", "block2", "block3" }) do
@@ -1220,7 +1257,7 @@ m.Init = function(figure)
 	waitingIdle = false; idleTimer = 0
 	pressDir = nil; pressAnim = nil; heldDir = nil
 	locked = false; lockedAnim = nil
-	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
+	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0; botLanes = 4
 	botDodges = nil; botDodgeIndex = 1
 	botBlocks = nil; botBlockIndex = 1
 	runMode = false; runBtn = nil
@@ -1745,8 +1782,29 @@ m.Update = function(dt, figure)
 						atkAnim.looped = true
 						botHoldUntil = n.time + n.sustain
 					end
+				elseif botLanes == 5 and (n.col == 2 or tostring(n.kind or ""):lower():find("parry", 1, true) ~= nil) then
+					-- 5-key centre lane (ParryNote): parry.anim, falling back to attack.anim
+					local pAnim = animParry or animAttack
+					if pAnim then
+						if locked then botRelease() end
+						forcePlay(pAnim, true)
+						if n.sustain > 0 then
+							locked = true
+							lockedAnim = pAnim
+							pAnim.looped = true
+							botHoldUntil = n.time + n.sustain
+						end
+					end
 				else
-					local dir = NOTE_DIRS[n.col + 1]
+					local dir
+					if botLanes == 5 then
+						if n.col == 0 then dir = "left"
+						elseif n.col == 1 then dir = "down"
+						elseif n.col == 3 then dir = "up"
+						elseif n.col == 4 then dir = "right" end
+					else
+						dir = NOTE_DIRS[n.col + 1]
+					end
 					if dir then
 						if locked then botRelease() end
 						local nk = tostring(n.kind or ""):lower()
@@ -1810,13 +1868,14 @@ m.Destroy = function(figure)
 	animAttack = nil
 	animBox = { idle = nil, up = nil, down = nil, left = nil, right = nil }
 	animBoxAttack = nil
+	animParry = nil
 	animBlock = {}
 	animReanim = {}
 
 	state = "none"; waitingIdle = false; idleTimer = 0
 	pressDir = nil; pressTime = 0; pressAnim = nil
 	heldDir = nil; locked = false; lockedAnim = nil
-	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0
+	botPlay = false; botNotes = nil; botIndex = 1; botHoldUntil = nil; botLastMs = 0; botLanes = 4
 	botBtn = nil; botStatusLabel = nil; botStatusClearAt = 0
 	runMode = false; runBtn = nil
 	crouchMode = false; crouchBtn = nil; crouchEnterUntil = 0

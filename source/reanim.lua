@@ -7779,6 +7779,12 @@ do
 		if type(data.song) == "table" and type(data.song.notes) == "table" then
 			root = data.song
 		end
+		local playerKeys = tonumber(root.playerKeyCount) or tonumber(root.keyCount) or 4
+		local oppKeys = tonumber(root.keyCount) or playerKeys
+		playerKeys = math.floor(playerKeys)
+		oppKeys = math.floor(oppKeys)
+		if playerKeys < 1 then playerKeys = 4 end
+		if oppKeys < 1 then oppKeys = playerKeys end
 		local chart = {
 			name = "",
 			bpm = tonumber(root.bpm or root.BPM) or 0,
@@ -7786,6 +7792,8 @@ do
 			difficulty = difficulty,
 			notes = {},
 			time = 0,
+			playerKeys = playerKeys,
+			oppKeys = oppKeys,
 		}
 		if type(root.song) == "string" then chart.name = root.song end
 		if type(root.songname) == "string" then chart.name = root.songname end
@@ -7802,7 +7810,7 @@ do
 			if type(t) ~= "number" or type(d) ~= "number" then return end
 			if type(k) ~= "string" or k == "" or k:lower() == "normal" then return end
 			markCount += 1
-			marks[markCount] = { time = t, col = math.floor(d) % 4, kind = k }
+			marks[markCount] = { time = t, col = math.floor(d), kind = k }
 		end
 		-- ChartOpps: every opponent-side note (kind or not), for block cues
 		local opps = {}
@@ -7810,14 +7818,14 @@ do
 		local function opp(t, d, k)
 			if type(t) ~= "number" or type(d) ~= "number" then return end
 			oppCount += 1
-			opps[oppCount] = { time = t, col = math.floor(d) % 4, kind = k }
+			opps[oppCount] = { time = t, col = math.floor(d), kind = k }
 		end
 		local function push(t, d, l, k)
 			if type(t) ~= "number" or type(d) ~= "number" then return end
 			count += 1
 			out[count] = {
 				time = t,
-				col = math.floor(d) % 4,
+				col = math.floor(d),
 				sustain = type(l) == "number" and l or 0,
 				kind = k,
 			}
@@ -7829,9 +7837,11 @@ do
 					local d = tonumber(n.d or n.data or n[2])
 					if t ~= nil and d ~= nil then
 						local kind = n.k or n.kind or n.type or n[4]
-						if d < 4 then
-							push(t, d, tonumber(n.l or n.sustain or n[3]) or 0, kind)
-						else
+						local lane = math.floor(d)
+						if lane < playerKeys then
+							push(t, lane, tonumber(n.l or n.sustain or n[3]) or 0, kind)
+						elseif lane < playerKeys + oppKeys then
+							d = lane - playerKeys
 							mark(t, d, kind)
 							opp(t, d, kind)
 						end
@@ -7840,20 +7850,37 @@ do
 			end
 		end
 		local function fromSections(sections)
+			-- Psych multi-key sections: the active side's lanes come first, then the
+			-- other side. 4-key charts stay 0-3 / 4-7; King Hit (playerKeyCount 5,
+			-- keyCount 4) is player 0-4 / opp 5-8 when mustHit, opp 0-3 / player 4-8 when not.
+			local function sideFor(raw, mustHit)
+				local lane = math.floor(raw)
+				if mustHit then
+					if lane < playerKeys then return true, lane end
+					if lane < playerKeys + oppKeys then return false, lane - playerKeys end
+				else
+					if lane < oppKeys then return false, lane end
+					if lane < oppKeys + playerKeys then return true, lane - oppKeys end
+				end
+				return nil, nil
+			end
 			for _, section in ipairs(sections) do
 				if type(section) == "table" and type(section.sectionNotes) == "table" then
 					local mustHit = section.mustHitSection == true
 					for _, n in ipairs(section.sectionNotes) do
 						if type(n) == "table" and type(n[1]) == "number" and n[1] >= 0 and type(n[2]) == "number" then
-							local raw = n[2]
-							local playerNote = mustHit
-							if raw > 3 then playerNote = not mustHit end
-							if playerNote then
-								push(n[1], raw, n[3], n[4])
-							else
-								if raw > 3 then
-									mark(n[1], raw, n[4])
-								end
+							-- Psych charts with note types carry 5 fields: [time, col, sustain, type, kind].
+							-- Older 4-field charts put the kind in slot 4; fall back to it.
+							local kind = n[5]
+							if kind == nil or kind == "" then kind = n[4] end
+							n[4] = kind
+							local play, lane = sideFor(n[2], mustHit)
+							if play == true then
+								push(n[1], lane, n[3], kind)
+							elseif play == false then
+								-- chart.marks keeps the old raw>3 opponent-side marks; chart.opps keeps every opponent note
+								if n[2] >= playerKeys then mark(n[1], lane, kind) end
+								local raw = lane
 								opp(n[1], raw, n[4])
 							end
 						end
@@ -8231,6 +8258,8 @@ local UhhhhhhChartMedia = {
 	["mathismath.mp3"] = "mathismath.mp3",
 	["im-ballin-bro.mp3"] = "Im-ballin-bro.mp3",
 	["im-boxing-match-man.mp3"] = "Im-boxing-match-man.mp3",
+	["immortal.mp3"] = "Immortal.mp3",
+	["king hit.mp3"] = "King Hit.mp3",
 }
 local function AssetDownloadAgent(source, filename, path)
 	if isfile(path) then return true end
