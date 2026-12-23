@@ -55,6 +55,8 @@ checks = [
     ("module: box songs are boxing match, ballin, sporting reanim",
      '["im-boxing-match-man"] = true' in mod and '["im-ballin-bro"] = true' in mod
      and '["sporting-hard-reanim"] = true' in mod),
+    ("module: box songs include immortal + king hit",
+     '["immortal-voiid"] = true' in mod and '["king hit-voiid"] = true' in mod),
     ("module: attack + box anims stay out of m.Assets",
      "attack" not in m_assets.lower() and "box" not in m_assets.lower()),
     ("module: attack + box anims loaded in m.Init",
@@ -173,6 +175,11 @@ currentSong = songIndex("im-ballin-bro.json")
 ok(boxSongActive() == true and pickAnim("down") == animBox.down, "ballin -> box set")
 currentSong = songIndex("sporting-hard-reanim.json")
 ok(boxSongActive() == true and pickAnim("left") == animBox.left, "sporting reanim -> box set")
+currentSong = songIndex("Immortal-Voiid.json")
+ok(boxSongActive() == true and pickAnim("up") == animBox.up and pickAnim("down") == animBox.down, "immortal -> box set")
+ok(songIndex("King Hit-Voiid.json") ~= nil, "song list has king hit")
+currentSong = songIndex("King Hit-Voiid.json")
+ok(boxSongActive() == true and pickAnim("right") == animBox.right and pickAnim("left") == animBox.left, "king hit -> box set")
 
 currentSong = songIndex("sporting-hard.json")
 ok(boxSongActive() == false, "plain sporting -> not a box song")

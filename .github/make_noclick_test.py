@@ -51,7 +51,7 @@ checks = [
     ("module: no-click helper defined", "local function noClickKind(k)" in click_code),
     ("module: botStart filters no-click notes",
      "if type(n) == \"table\" and noClickKind(n.kind) then" in mod
-     and "notes = clicked" in mod and "botNotes = notes" in mod),
+     and "notes = dropAltNearHigh(clicked)" in mod and "botNotes = notes" in mod),
     ("module: skipped count shown in status",
      ".. skipped .. \" no-click\"" in mod),
     ("module: no-click filter runs after dodge/block cues read the full notes",
@@ -75,6 +75,9 @@ for name, val in checks:
 
 # ---- part A: noClickKind + botStart filter snippet --------------------------
 out.append(NL + "do" + NL)
+out.append(dodge_code + NL)
+out.append(attack_code + NL)
+out.append(block_code + NL)
 out.append(click_code + NL)
 out.append("local botNotes" + NL + "local notes" + NL)
 out.append(r"""
@@ -124,8 +127,8 @@ end
 out.append(NL + "do" + NL)
 out.append(click_code + NL)
 out.append(dodge_code + NL)
-out.append(block_code + NL)
 out.append(attack_code + NL)
+out.append(block_code + NL)
 out.append(r"""
 animDodge = { name = "DodgeAnim", looped = false }
 animDodge2 = { name = "DodgeAnim2", looped = false }

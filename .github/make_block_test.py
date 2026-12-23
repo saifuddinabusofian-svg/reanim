@@ -71,6 +71,10 @@ checks = [
     ("module: alt notes use the reanimated boy anim", "altAnim = animReanim[dir]" in mod),
     ("module: block loop runs before the note loop",
      mod.find("if botBlocks and #botBlocks > 0 then") < mod.find("while botIndex <= #botNotes")),
+    ("module: priority ladder dodge > attack / parry > alt note > block",
+     "dodge > attack / parry > alt note > block" in mod and "local function highKind(n, lanes)" in mod
+     and "local function dropAltNearHigh(notes)" in mod and "notes = dropAltNearHigh(clicked)" in mod),
+    ("module: parry falls back to box attack on box songs", "local pAnim = animParry or atkAnim" in mod),
     ("reanim: chart.opps exposed", "chart.opps = opps" in reanim
      and "local function opp(t, d, k)" in reanim and "opp(t, d, kind)" in reanim
      and "opp(n[1], raw, n[4])" in reanim),
@@ -94,6 +98,7 @@ out.append("""
 do
 """)
 out.append(dodge_code + NL)
+out.append(attack_code + NL)
 out.append(block_code + NL)
 out.append("""
 local t1 = buildBlockTimes({}, { { time = 300, col = 0 }, { time = 100, col = 1 } })
@@ -129,6 +134,48 @@ ok(#a3 == 1 and a3[1].time == 320, "player alt note further away -> block stays"
 
 ok(#buildBlockTimes({}, {}) == 0, "no opponent notes -> no blocks")
 ok(#buildBlockTimes(nil, nil) == 0, "nil charts -> no blocks")
+
+-- priority ladder: dodge > attack / parry > alt note > block
+local h1 = buildBlockTimes({ { time = 300, col = 0, kind = "Blue Serious Punch" } }, { { time = 300, col = 2 } })
+ok(#h1 == 0, "player attack note at the same time -> block dropped (attack wins)")
+local h2 = buildBlockTimes({ { time = 300, col = 1, kind = "Wiik3Punch" } }, { { time = 304, col = 2 } })
+ok(#h2 == 0, "player attack note 4 ms away -> block dropped")
+local h3 = buildBlockTimes({ { time = 300, col = 0, kind = "Blue Serious Punch" } }, { { time = 320, col = 2 } })
+ok(#h3 == 1 and h3[1].time == 320, "player attack note further away -> block stays")
+local h4 = buildBlockTimes({ { time = 300, col = 2, kind = "ParryNote" } }, { { time = 300, col = 0 } })
+ok(#h4 == 0, "player parry note at the same time -> block dropped")
+local h5 = buildBlockTimes({
+	{ time = 100, col = 4, kind = "default" },
+	{ time = 300, col = 2, kind = "default" },
+}, { { time = 300, col = 0 } })
+ok(#h5 == 0, "5-key centre lane (col 2) at the same time -> block dropped")
+local h6 = buildBlockTimes({
+	{ time = 100, col = 4, kind = "default" },
+	{ time = 300, col = 2, kind = "default" },
+}, { { time = 300, col = 2, kind = "alt note" }, { time = 500, col = 0 } })
+ok(#h6 == 1 and h6[1].time == 500, "opponent alt block cue next to a centre-lane note -> dropped too")
+
+local ad1 = dropAltNearHigh({
+	{ time = 300, col = 0, kind = "alt note" },
+	{ time = 300, col = 1, kind = "Blue Serious Punch" },
+})
+ok(#ad1 == 1 and ad1[1].kind == "Blue Serious Punch", "alt note dropped next to an attack note")
+local ad2 = dropAltNearHigh({
+	{ time = 300, col = 0, kind = "alt note" },
+	{ time = 300, col = 1, kind = "ParryNote" },
+})
+ok(#ad2 == 1 and ad2[1].kind == "ParryNote", "alt note dropped next to a parry note")
+local ad3 = dropAltNearHigh({
+	{ time = 300, col = 0, kind = "alt note" },
+	{ time = 300, col = 1, kind = "normal" },
+})
+ok(#ad3 == 2, "alt note kept when no attack / parry note is near")
+local ad4 = dropAltNearHigh({
+	{ time = 100, col = 4, kind = "default" },
+	{ time = 300, col = 0, kind = "alt note" },
+	{ time = 305, col = 2, kind = "default" },
+})
+ok(#ad4 == 2 and ad4[1].col == 4, "5-key centre lane 5 ms away -> alt note dropped")
 print("block time tests done")
 end
 """)
@@ -136,8 +183,8 @@ end
 # ---- part B: bot update with block loop + alt notes ------------------------
 out.append(NL + "do" + NL)
 out.append(dodge_code + NL)
-out.append(block_code + NL)
 out.append(attack_code + NL)
+out.append(block_code + NL)
 out.append("""
 animDodge = { name = "DodgeAnim", looped = false }
 animDodge2 = { name = "DodgeAnim2", looped = false }

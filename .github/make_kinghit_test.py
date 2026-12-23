@@ -56,8 +56,10 @@ checks = [
     ("module: 5-key lane mapping", 'if n.col == 0 then dir = "left"' in mod and 'elseif n.col == 4 then dir = "right" end' in mod),
     ("module: 5-key detection", "if maxCol >= 4 then botLanes = 5 else botLanes = 4 end" in mod),
     ("module: parry branch", 'elseif botLanes == 5 and (n.col == 2 or tostring(n.kind or ""):lower():find("parry", 1, true) ~= nil) then' in mod),
-    ("module: parry falls back to attack", "local pAnim = animParry or animAttack" in mod),
+    ("module: parry falls back to attack (box attack on box songs)", "local pAnim = animParry or atkAnim" in mod),
     ("module: parry status count", '.. parries .. " parries' in mod),
+    ("module: immortal + king hit are box songs",
+     '["immortal-voiid"] = true' in mod and '["king hit-voiid"] = true' in mod),
 ]
 
 immortal = json.loads(Path("content/Immortal-Voiid.json").read_text(encoding="utf-8"))
@@ -146,7 +148,8 @@ local botNotes, botIndex, botDodges, botDodgeIndex, botBlocks, botBlockIndex, no
 local NOTE_DIRS = { "left", "down", "up", "right" }
 local locked, lockedAnim, pressAnim, botHoldUntil = false, nil, nil, nil
 local log = {}
-local function boxSongActive() return false end
+local __boxSong = false
+local function boxSongActive() return __boxSong end
 local function botRelease()
 	if locked then
 		locked = false
@@ -163,10 +166,12 @@ end
 local function forcePlay(anim, oneShot)
 	table.insert(log, "play:" .. tostring(anim and anim.name or anim))
 end
-local function botTick(ms, lanes, notes, parryAnim)
+local function botTick(ms, lanes, notes, parryAnim, boxSong, boxAttack)
 	nowMs = ms
 	botLanes = lanes
 	animParry = parryAnim
+	__boxSong = boxSong and true or false
+	animBoxAttack = boxAttack
 	botNotes = notes
 	botIndex = 1
 	botDodges = {}
@@ -204,6 +209,17 @@ l = botTick(800, 4, { { time = 100, col = 2, kind = "parry", sustain = 0 } }, { 
 ok(oneLog(l) == "state:up", "4-key parry kind stays a normal up note (" .. oneLog(l) .. ")")
 botTick(900, 5, { { time = 100, col = 2, kind = "ParryNote", sustain = 400 } }, { name = "ParryAnim", looped = false })
 ok(locked == true and botHoldUntil == 500 and lockedAnim and lockedAnim.name == "ParryAnim", "held parry locks and loops its anim")
+
+-- box version: immortal + king hit use box attack, and parry falls back to box attack
+local boxAtk = { name = "BoxAttackAnim", looped = false }
+l = botTick(1000, 4, { { time = 100, col = 0, kind = "Wiik3Punch", sustain = 0 } }, nil, true, boxAtk)
+ok(oneLog(l) == "play:BoxAttackAnim", "box version: immortal Wiik3Punch plays box attack.anim (" .. oneLog(l) .. ")")
+l = botTick(1100, 5, { { time = 100, col = 3, kind = "Wiik3Punch", sustain = 0 } }, nil, true, boxAtk)
+ok(oneLog(l) == "play:BoxAttackAnim", "box version: king hit Wiik3Punch plays box attack.anim (" .. oneLog(l) .. ")")
+l = botTick(1200, 5, { { time = 100, col = 2, kind = "ParryNote", sustain = 0 } }, nil, true, boxAtk)
+ok(oneLog(l) == "play:BoxAttackAnim", "box version: parry without parry.anim falls back to box attack.anim (" .. oneLog(l) .. ")")
+l = botTick(1300, 5, { { time = 100, col = 2, kind = "ParryNote", sustain = 0 } }, { name = "ParryAnim", looped = false }, true, boxAtk)
+ok(oneLog(l) == "play:ParryAnim", "box version: parry.anim still wins when loaded (" .. oneLog(l) .. ")")
 
 print(string.format("king hit tests: %d passed, %d failed", passed, failed))
 if failed > 0 then error("king hit tests failed") end

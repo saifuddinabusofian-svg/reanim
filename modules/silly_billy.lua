@@ -108,6 +108,8 @@ local BOX_SONGS = {
 	["im-boxing-match-man"] = true,
 	["im-ballin-bro"] = true,
 	["sporting-hard-reanim"] = true,
+	["immortal-voiid"] = true,
+	["king hit-voiid"] = true,
 }
 -- <<< SBBox <<<
 
@@ -790,23 +792,47 @@ end
 -- >>> SBBlock >>>
 -- opponent block (box songs): every opponent-side chart note makes the
 -- player play a block anim (box block.anim, or box block 1/2/3.anim
--- picked at random). same timestamp priority: dodge > alt note > block
+-- picked at random). same timestamp priority (5 ms):
+-- dodge > attack / parry > alt note > block
 local function altKind(k)
 	local s = tostring(k or ""):lower()
 	if s == "" then return false end
 	return s:find("alt", 1, true) ~= nil
 end
 
-local function buildBlockTimes(notes, opps)
-	local altTimes = {}
+-- attack + parry notes sit right below dodge: any punch/kill/parry kind,
+-- or the centre lane (col 2) of a 5-key chart
+local function highKind(n, lanes)
+	if type(n) ~= "table" then return false end
+	if attackKind(n.kind) or parryKind(n.kind) then return true end
+	return lanes == 5 and type(n.col) == "number" and math.floor(n.col) == 2
+end
+
+local function laneCount(notes)
 	for _, n in ipairs(notes or {}) do
-		if type(n) == "table" and altKind(n.kind) and type(n.time) == "number" then
-			altTimes[#altTimes + 1] = n.time
+		if type(n) == "table" and type(n.col) == "number" and n.col >= 4 then return 5 end
+	end
+	return 4
+end
+
+local function buildBlockTimes(notes, opps)
+	local lanes = laneCount(notes)
+	local altTimes = {}
+	local highTimes = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and type(n.time) == "number" then
+			if altKind(n.kind) then
+				altTimes[#altTimes + 1] = n.time
+			end
+			if highKind(n, lanes) then
+				highTimes[#highTimes + 1] = n.time
+			end
 		end
 	end
 	table.sort(altTimes)
-	local function altNear(t)
-		for _, at in ipairs(altTimes) do
+	table.sort(highTimes)
+	local function near(times, t)
+		for _, at in ipairs(times) do
 			if math.abs(at - t) <= 5 then return true end
 			if at > t + 5 then break end
 		end
@@ -827,7 +853,7 @@ local function buildBlockTimes(notes, opps)
 	local out = {}
 	for _, m in ipairs(raw) do
 		local t = m.time
-		if not altNear(t) then
+		if not near(altTimes, t) and not near(highTimes, t) then
 			local last = out[#out]
 			if last and last.time == t then
 				if altKind(m.kind) then
@@ -837,6 +863,35 @@ local function buildBlockTimes(notes, opps)
 			else
 				out[#out + 1] = { time = t, col = m.col, kind = m.kind }
 			end
+		end
+	end
+	return out
+end
+
+-- player alt notes lose to an attack / parry note at the same timestamp
+-- (5 ms), the same way block cues do; returns a new list
+local function dropAltNearHigh(notes)
+	local lanes = laneCount(notes)
+	local high = {}
+	for _, n in ipairs(notes or {}) do
+		if highKind(n, lanes) and type(n.time) == "number" then
+			high[#high + 1] = n.time
+		end
+	end
+	table.sort(high)
+	local function nearHigh(t)
+		for _, ht in ipairs(high) do
+			if math.abs(ht - t) <= 5 then return true end
+			if ht > t + 5 then break end
+		end
+		return false
+	end
+	local out = {}
+	for _, n in ipairs(notes or {}) do
+		if type(n) == "table" and altKind(n.kind) and type(n.time) == "number" and nearHigh(n.time) then
+			-- dropped: attack / parry wins at this timestamp
+		else
+			out[#out + 1] = n
 		end
 	end
 	return out
@@ -947,7 +1002,7 @@ local function botStart()
 			clicked[#clicked + 1] = n
 		end
 	end
-	notes = clicked
+	notes = dropAltNearHigh(clicked)
 	botNotes = notes
 	local maxCol = 0
 	for _, n in ipairs(notes) do
@@ -1784,7 +1839,7 @@ m.Update = function(dt, figure)
 					end
 				elseif botLanes == 5 and (n.col == 2 or tostring(n.kind or ""):lower():find("parry", 1, true) ~= nil) then
 					-- 5-key centre lane (ParryNote): parry.anim, falling back to attack.anim
-					local pAnim = animParry or animAttack
+					local pAnim = animParry or atkAnim
 					if pAnim then
 						if locked then botRelease() end
 						forcePlay(pAnim, true)
