@@ -1,0 +1,61 @@
+name: blocknote-apply
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/blocknote.patch.b64
+      - .github/workflows/blocknote-apply.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply block = box-note rung patch
+        run: |
+          if grep -q "PRIO_BLOCK" modules/silly_billy.lua; then
+            base64 -d .github/blocknote.patch.b64 | gunzip > /tmp/blocknote.patch
+            git apply /tmp/blocknote.patch
+          else
+            echo "patch already applied"
+          fi
+
+      - name: Install Luau 0.751
+        run: |
+          curl -fsSL -o luau.zip https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip
+          unzip -q luau.zip -d luau-bin
+          chmod -R +x luau-bin || true
+
+      - name: Compile check
+        run: |
+          ./luau-bin/luau-compile --null source/reanim.lua
+          ./luau-bin/luau-compile --null modules/silly_billy.lua
+
+      - name: Run full test suite
+        run: |
+          mkdir -p .build
+          for g in make_test make_dodge_test make_newsong_test make_reanim_dodge_test make_box_test make_saw_test make_block_test make_noclick_test make_boxidle_test make_allowwalk_test make_move_test make_freewalk_test make_kinghit_test; do
+            python3 .github/$g.py
+          done
+          for t in chart dodge newsongs reanim_dodge box saw block noclick boxidle allowwalk move freewalk kinghit; do
+            ./luau-bin/luau .build/test_$t.lua
+          done
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/reanim.lua modules README.md .github
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "fix: block cues play on the box-note rung (block = box note)"
+            git push
+          fi
