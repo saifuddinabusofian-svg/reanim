@@ -61,8 +61,14 @@ checks = [
      and '"box block 3.anim", "block 3.anim"' in mod),
     ("module: block anims stay out of m.Assets", "block" not in m_assets.lower()),
     ("module: block slots loaded in m.Init",
-     'for _, slot in ipairs({ "block", "block1", "block2", "block3" }) do' in mod),
-    ("module: block anims added to allAnims", "for _, a in ipairs(animBlock) do" in mod),
+     'for _, e in ipairs(BLOCK_SLOTS) do' in mod and 'animBlock[e.dir] = a' in mod),
+    ("module: block direction mapping: block=up, block1=down, block2=left, block3=right",
+     '{ slot = "block",  dir = "up" }' in mod and '{ slot = "block1", dir = "down" }' in mod
+     and '{ slot = "block2", dir = "left" }' in mod and '{ slot = "block3", dir = "right" }' in mod),
+    ("module: block anim chosen by cue direction",
+     'bDir = NOTE_DIRS[bCue.col + 1]' in mod and 'ba = pickBlockAnim(animBlock, bDir)' in mod),
+    ("module: block anims added to allAnims",
+     'local a = animBlock[e.dir]\n\t\tif a then table.insert(allAnims, a) end' in mod),
     ("module: block anims cleared in m.Destroy", "animBlock = {}" in mod),
     ("module: block times built only for box songs",
      "botBlocks = buildBlockTimes(notes, opps)" in mod and "if boxSongActive() then" in mod),
@@ -193,9 +199,12 @@ animDodge = { name = "DodgeAnim", looped = false }
 animDodge2 = { name = "DodgeAnim2", looped = false }
 animAttack = { name = "AttackAnim", looped = false }
 animBoxAttack = { name = "BoxAttackAnim", looped = false }
-local blockA = { name = "Block1", looped = false, track = { Time = 0.4 } }
-local blockB = { name = "Block2", looped = false, track = { Time = 0.6 } }
-animBlock = { blockA, blockB }
+local blockUp = { name = "BlockUp", looped = false, track = { Time = 0.4 } }
+local blockDown = { name = "BlockDown", looped = false, track = { Time = 0.5 } }
+local blockLeft = { name = "BlockLeft", looped = false, track = { Time = 0.6 } }
+local blockRight = { name = "BlockRight", looped = false, track = { Time = 0.7 } }
+local function allBlocks() return { up = blockUp, down = blockDown, left = blockLeft, right = blockRight } end
+animBlock = allBlocks()
 animReanim = {
 	left  = { name = "ReLeft", looped = false },
 	right = { name = "ReRight", looped = false },
@@ -245,7 +254,7 @@ local function resetRun(notes, dodges, blocks)
 	botBlockIndex = 1
 	dodgeHoldMs = 400
 	dodgeHoldMs2 = 550
-	animBlock = { blockA, blockB }
+	animBlock = allBlocks()
 	animDodge = { name = "DodgeAnim", looped = false }
 	animDodge2 = { name = "DodgeAnim2", looped = false }
 	animAttack = { name = "AttackAnim", looped = false }
@@ -263,10 +272,22 @@ end
 resetRun({}, {}, { { time = 200, col = 0 } })
 local l = botTick(200)
 local p1 = l[1] or ""
-ok(p1 == "play:Block1" or p1 == "play:Block2", "opponent note -> block anim")
-ok(locked == true and (lockedAnim == blockA or lockedAnim == blockB), "block anim locks")
-local wantHold = (lockedAnim == blockB) and 600 or 400
-ok(botHoldUntil == 200 + wantHold, "block holds for the clamp of its track length")
+ok(p1 == "play:BlockLeft", "opponent note col 0 (left) -> box block 2 anim (" .. p1 .. ")")
+ok(locked == true and lockedAnim == blockLeft, "left block anim locks")
+ok(botHoldUntil == 200 + 600, "block holds for its own track length (600 ms)")
+
+-- 1b. direction mapping: left->block2, down->block1, up->base block, right->block3
+for _, tc in ipairs({
+	{ col = 0, want = "BlockLeft", a = blockLeft },
+	{ col = 1, want = "BlockDown", a = blockDown },
+	{ col = 2, want = "BlockUp", a = blockUp },
+	{ col = 3, want = "BlockRight", a = blockRight },
+}) do
+	resetRun({}, {}, { { time = 200, col = tc.col } })
+	l = botTick(200)
+	ok(#l == 1 and l[1] == "play:" .. tc.want and lockedAnim == tc.a,
+		"opponent col " .. tc.col .. " -> " .. tc.want)
+end
 
 -- 2. the hold ends at its length -> idle
 resetRun({}, {}, { { time = 200, col = 0 } })
@@ -328,7 +349,7 @@ local keepLeft = animReanim.left
 animReanim.left = nil
 l = botTick(200)
 p1 = l[1] or ""
-ok(p1 == "play:Block1" or p1 == "play:Block2", "alt anim missing -> falls back to a block anim")
+ok(p1 == "play:BlockLeft", "alt anim missing -> falls back to the left block anim")
 animReanim.left = keepLeft
 
 -- 11. no block anims -> cue consumed, nothing plays
@@ -338,16 +359,22 @@ l = botTick(200)
 ok(#l == 0 and botBlockIndex == 2 and locked == false, "no block anims -> cue consumed, nothing plays")
 
 -- 12. one block anim -> always that one, hold from its track
-resetRun({}, {}, { { time = 200, col = 0 } })
-animBlock = { blockA }
+resetRun({}, {}, { { time = 200, col = 2 } })
+animBlock = { up = blockUp }
 l = botTick(200)
-ok(#l == 1 and l[1] == "play:Block1" and botHoldUntil == 600, "one block anim -> Block1 with a 400 ms hold")
+ok(#l == 1 and l[1] == "play:BlockUp" and botHoldUntil == 600, "one block anim -> BlockUp with a 400 ms hold")
+
+-- 12b. missing direction anim falls back to the base up block
+resetRun({}, {}, { { time = 200, col = 1 } })
+animBlock = { up = blockUp, left = blockLeft }
+l = botTick(200)
+ok(#l == 1 and l[1] == "play:BlockUp", "missing down block -> falls back to the base up block")
 
 -- 13. player punch note on a box song wins over a block at the same time
 resetRun({ { time = 200, col = 0, kind = "Blue Serious Punch", sustain = 0 } }, {}, { { time = 200, col = 1, kind = "Orange Normal Punch" } })
 __boxSong = true
 l = botTick(200)
-ok(#l == 2 and (l[1] == "play:Block1" or l[1] == "play:Block2") and l[2] == "play:BoxAttackAnim", "player punch note wins over the block at the same time")
+ok(#l == 2 and l[1] == "play:BlockDown" and l[2] == "play:BoxAttackAnim", "player punch note wins over the down block at the same time")
 
 -- 14. opponent punch kind still counts as a block cue
 local pTimes = buildBlockTimes({}, { { time = 200, col = 0, kind = "Orange Normal Punch" } })

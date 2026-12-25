@@ -792,8 +792,10 @@ end
 
 -- >>> SBBlock >>>
 -- opponent block (box songs): every opponent-side chart note makes the
--- player play a block anim (box block.anim, or box block 1/2/3.anim
--- picked at random). same timestamp priority (5 ms):
+-- player play a block anim by the opponent note's direction:
+--   up -> box block.anim, down -> box block 1.anim,
+--   left -> box block 2.anim, right -> box block 3.anim
+-- same timestamp priority (5 ms):
 -- dodge > attack / parry > alt note > block
 local function altKind(k)
 	local s = tostring(k or ""):lower()
@@ -814,6 +816,33 @@ local function laneCount(notes)
 		if type(n) == "table" and type(n.col) == "number" and n.col >= 4 then return 5 end
 	end
 	return 4
+end
+
+local BLOCK_SLOTS = {
+	{ slot = "block",  dir = "up" },
+	{ slot = "block1", dir = "down" },
+	{ slot = "block2", dir = "left" },
+	{ slot = "block3", dir = "right" },
+}
+
+local function blockAnimCount(blocks)
+	local n = 0
+	if type(blocks) ~= "table" then return n end
+	for _, e in ipairs(BLOCK_SLOTS) do
+		if blocks[e.dir] then n = n + 1 end
+	end
+	return n
+end
+
+local function pickBlockAnim(blocks, dir)
+	if type(blocks) ~= "table" then return nil end
+	if dir and blocks[dir] then return blocks[dir] end
+	if blocks.up then return blocks.up end
+	for _, e in ipairs(BLOCK_SLOTS) do
+		local a = blocks[e.dir]
+		if a then return a end
+	end
+	return nil
 end
 
 local function buildBlockTimes(notes, opps)
@@ -1088,8 +1117,9 @@ local function botStart()
 		end
 	end
 	if botBlocks and #botBlocks > 0 then
-		if #animBlock > 0 then
-			info = tostring(info) .. " + " .. #botBlocks .. " blocks (" .. #animBlock .. " anims)"
+		local nBlockAnims = blockAnimCount(animBlock)
+		if nBlockAnims > 0 then
+			info = tostring(info) .. " + " .. #botBlocks .. " blocks (" .. nBlockAnims .. " anims)"
 		else
 			info = tostring(info) .. " (block anim missing: " .. ASSETS.block .. " / box block 1-3.anim)"
 			warn("[SillyBilly] block anims not found (" .. ASSETS.block .. " / box block 1-3.anim)")
@@ -1267,14 +1297,10 @@ m.Init = function(figure)
 	animParry = findBoxAnim("parry")
 	animBoxAttack = findBoxAnim("boxattack")
 	animBlock = {}
-	for _, slot in ipairs({ "block", "block1", "block2", "block3" }) do
-		local a = findBoxAnim(slot)
+	for _, e in ipairs(BLOCK_SLOTS) do
+		local a = findBoxAnim(e.slot)
 		if a and a.track then
-			local dup = false
-			for _, b in ipairs(animBlock) do
-				if b == a then dup = true end
-			end
-			if not dup then table.insert(animBlock, a) end
+			animBlock[e.dir] = a
 		end
 	end
 	animBox.idle  = findBoxAnim("idle")
@@ -1309,10 +1335,12 @@ m.Init = function(figure)
 		animCrouch, animCrouchIdle, animCrouchWalk,
 		animFreeWalk, animFreeIdle, animFreeIdleAlt,
 		animAttack, animBox.idle, animBox.up, animBox.down, animBox.left, animBox.right, animBoxAttack,
+		animParry,
 	}) do
 		if a then table.insert(allAnims, a) end
 	end
-	for _, a in ipairs(animBlock) do
+	for _, e in ipairs(BLOCK_SLOTS) do
+		local a = animBlock[e.dir]
 		if a then table.insert(allAnims, a) end
 	end
 
@@ -1792,14 +1820,14 @@ m.Update = function(dt, figure)
 		-- opponent block (box songs): an opponent note makes the player play a
 		-- block anim; bottom priority, so any note overrides it
 		if botBlocks and #botBlocks > 0 then
-			local bAlt, bBlock = nil, false
+			local bAlt, bBlock = nil, nil
 			while botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex].time do
 				local e = botBlocks[botBlockIndex]
 				botBlockIndex = botBlockIndex + 1
 				if altKind(e.kind) then
 					bAlt = e
 				else
-					bBlock = true
+					bBlock = e
 				end
 			end
 			if bAlt or bBlock then
@@ -1810,12 +1838,13 @@ m.Update = function(dt, figure)
 					if bDir and animReanim then ba = animReanim[bDir] end
 					if ba then bPrio = PRIO_ALT end
 				end
-				if not ba and animBlock and #animBlock > 0 then
-					if #animBlock == 1 then
-						ba = animBlock[1]
-					else
-						ba = animBlock[math.random(#animBlock)]
+				if not ba then
+					local bCue = bBlock or bAlt
+					local bDir = nil
+					if bCue and type(bCue.col) == "number" then
+						bDir = NOTE_DIRS[bCue.col + 1]
 					end
+					ba = pickBlockAnim(animBlock, bDir)
 				end
 				if ba and canOverride(bPrio) then
 					if locked then botRelease() end

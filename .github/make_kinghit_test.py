@@ -59,6 +59,8 @@ checks = [
     ("module: parry branch", "local isParry = (not isAttack) and botLanes == 5" in mod and 'nk:find("parry", 1, true) ~= nil' in mod),
     ("module: parry falls back to attack (box attack on box songs)", "local pAnim = animParry or atkAnim" in mod),
     ("module: parry status count", '.. parries .. " parries' in mod),
+    ("module: parry anim stepped by m.Update (in allAnims)",
+     "animBoxAttack,\n\t\tanimParry,\n\t}) do" in mod),
     ("module: immortal + king hit are box songs",
      '["immortal-voiid"] = true' in mod and '["king hit-voiid"] = true' in mod),
 ]
