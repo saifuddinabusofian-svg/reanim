@@ -21,7 +21,7 @@ jobs:
       - name: Apply block = box-note rung patch
         run: |
           if grep -q "PRIO_BLOCK" modules/silly_billy.lua; then
-            base64 -d .github/blocknote.patch.b64 | gunzip > /tmp/blocknote.patch
+            gzip -dc .github/blocknote.patch.b64 > /tmp/blocknote.patch
             git apply /tmp/blocknote.patch
           else
             echo "patch already applied"
