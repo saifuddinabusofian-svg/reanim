@@ -796,7 +796,7 @@ end
 --   up -> box block.anim, down -> box block 1.anim,
 --   left -> box block 2.anim, right -> box block 3.anim
 -- same timestamp priority (5 ms):
--- dodge > attack / parry > alt note > block
+-- dodge > attack / parry > alt note > box note / block
 local function altKind(k)
 	local s = tostring(k or ""):lower()
 	if s == "" then return false end
@@ -929,10 +929,11 @@ end
 
 -- anim override (Bot Play): a cue that starts an anim keeps it on screen for
 -- the anim's full track length. while that anim runs, a cue with a higher
--- priority overrides it; the same or lower priority is skipped. a block hold
--- and a plain-note sustain are not protected: any note still cuts them off.
--- ladder: dodge > attack / parry > alt note > normal note > block
-local PRIO_BLOCK  = 1
+-- priority overrides it; the same or lower priority is skipped. block cues
+-- sit on the box-note rung (PRIO_NOTE): a block and a box note cut each
+-- other, so a block plays like a box note; only alt note / attack / parry /
+-- dodge override them.
+-- ladder: dodge > attack / parry > alt note > box note / block
 local PRIO_NOTE   = 2
 local PRIO_ALT    = 3
 local PRIO_ATTACK = 4
@@ -949,7 +950,7 @@ local function animLenMs(anim)
 end
 
 -- can a cue of priority p play now? a higher priority cuts the locked anim
--- short; a block hold / plain sustain gives way to any note
+-- short; a block hold / plain sustain gives way to any box note or higher
 local function canOverride(p)
 	if not locked then return true end
 	if (lockedPrio or 0) <= PRIO_NOTE then return p >= PRIO_NOTE end
@@ -1818,7 +1819,9 @@ m.Update = function(dt, figure)
 		end
 
 		-- opponent block (box songs): an opponent note makes the player play a
-		-- block anim; bottom priority, so any note overrides it
+		-- block anim on the box-note rung (PRIO_NOTE) - the next block cue or
+		-- box note restarts it like a box note, only alt / attack / parry /
+		-- dodge cut it short
 		if botBlocks and #botBlocks > 0 then
 			local bAlt, bBlock = nil, nil
 			while botBlockIndex <= #botBlocks and nowMs >= botBlocks[botBlockIndex].time do
@@ -1832,7 +1835,7 @@ m.Update = function(dt, figure)
 			end
 			if bAlt or bBlock then
 				local ba = nil
-				local bPrio = PRIO_BLOCK
+				local bPrio = PRIO_NOTE
 				if bAlt then
 					local bDir = NOTE_DIRS[bAlt.col + 1]
 					if bDir and animReanim then ba = animReanim[bDir] end

@@ -77,10 +77,11 @@ checks = [
     ("module: alt notes use the reanimated boy anim", "altAnim = animReanim[dir]" in mod),
     ("module: block loop runs before the note loop",
      mod.find("if botBlocks and #botBlocks > 0 then") < mod.find("while botIndex <= #botNotes")),
-    ("module: priority ladder dodge > attack / parry > alt note > normal note > block",
-     "dodge > attack / parry > alt note > block" in mod and "local function highKind(n, lanes)" in mod
+    ("module: priority ladder dodge > attack / parry > alt note > box note / block (block = box-note rung)",
+     "dodge > attack / parry > alt note > box note / block" in mod and "local function highKind(n, lanes)" in mod
      and "notes = dropAltNearHigh(clicked)" in mod and "local function canOverride(p)" in mod
-     and "local function animLenMs(anim)" in mod and "lockedPrio = PRIO_ATTACK" in mod),
+     and "local function animLenMs(anim)" in mod and "lockedPrio = PRIO_ATTACK" in mod
+     and "local bPrio = PRIO_NOTE" in mod and "PRIO_BLOCK" not in mod),
     ("module: parry falls back to box attack on box songs", "local pAnim = animParry or atkAnim" in mod),
     ("reanim: chart.opps exposed", "chart.opps = opps" in reanim
      and "local function opp(t, d, k)" in reanim and "opp(t, d, kind)" in reanim
@@ -302,8 +303,42 @@ ok(#l == 1 and l[1] == "state:idle" and locked == false, "block hold ends -> idl
 resetRun({ { time = 300, col = 1, sustain = 0 } }, {}, { { time = 200, col = 0 } })
 botTick(200)
 l = botTick(300)
-ok(#l == 1 and l[1] == "state:down", "player note interrupts the block hold (block is bottom priority)")
+ok(#l == 1 and l[1] == "state:down", "player note interrupts the block hold (block sits on the box-note rung)")
 ok(locked == false, "the interrupting note does not stay locked")
+
+-- 3b. block cues chain like box notes: the next opponent note restarts the block
+resetRun({}, {}, { { time = 200, col = 0 }, { time = 300, col = 2 } })
+l = botTick(200)
+ok(#l == 1 and l[1] == "play:BlockLeft" and lockedPrio == PRIO_NOTE, "first block locks on the box-note rung")
+l = botTick(300)
+ok(#l == 1 and l[1] == "play:BlockUp" and lockedAnim == blockUp, "second opponent note cuts the first block (same rung as a box note)")
+ok(botHoldUntil == 300 + 400, "second block holds for its own track length (400 ms)")
+
+-- 3c. a block cue cuts a held box note, the same way the next box note does
+resetRun({ { time = 100, col = 1, sustain = 500 } }, {}, { { time = 300, col = 3 } })
+__boxSong = true
+l = botTick(100)
+ok(#l == 1 and l[1] == "state:down" and locked == true, "held box note locks at the box-note rung")
+l = botTick(300)
+ok(#l == 1 and l[1] == "play:BlockRight" and lockedAnim == blockRight, "block cue cuts a held box note (same rung)")
+ok(botHoldUntil == 300 + 700, "cut-in block holds for its own track length (700 ms)")
+
+-- 3d. block cue inside an alt lock is skipped (alt is higher than a box note)
+resetRun({ { time = 100, col = 0, sustain = 0, kind = "alt note" } }, {}, { { time = 200, col = 1 } })
+animReanim.left = { name = "ReLeft", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:ReLeft" and lockedPrio == PRIO_ALT, "alt note locks its anim")
+l = botTick(200)
+ok(#l == 0 and botBlockIndex == 2 and lockedAnim == animReanim.left, "block cue inside the alt lock is skipped")
+animReanim.left = { name = "ReLeft", looped = false }
+
+-- 3e. block cue inside an attack lock is skipped
+resetRun({ { time = 100, col = 1, sustain = 0, kind = "Blue Serious Punch" } }, {}, { { time = 200, col = 0 } })
+animAttack = { name = "AttackAnim", looped = false, track = { Time = 0.5 } }
+l = botTick(100)
+ok(#l == 1 and l[1] == "play:AttackAnim" and lockedPrio == PRIO_ATTACK, "attack locks its anim")
+l = botTick(200)
+ok(#l == 0 and botBlockIndex == 2 and lockedAnim == animAttack, "block cue inside the attack lock is skipped")
 
 -- 4. alt note plays the reanimated boy anim straight (no box override, no roll)
 resetRun({ { time = 100, col = 0, kind = "alt note", sustain = 0 } }, {}, {})
